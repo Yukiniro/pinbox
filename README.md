@@ -1,2 +1,55 @@
-# pinbox
-Local-first desktop personal asset workbench for media, design references, and prompts
+# Pinbox
+
+本地优先的桌面个人资产工作台，用来整理媒体、设计参考和提示词。
+
+当前仓库处于工程初始化阶段：提交规范、Changesets 发版流程、Go + MyGo 脚手架和 CI 已就绪，v0.1 功能尚未开始。
+
+## 开发
+
+需要：
+
+- Go 1.27.3+（`go.mod` 与 CI 当前为 1.27.5）
+- Node.js 22.11+（只用于 Changesets）
+
+```bash
+git clone https://github.com/Yukiniro/pinbox.git
+cd pinbox
+make hooks
+go test -count=1 ./...
+```
+
+常用命令：
+
+```bash
+make vet
+make test
+make cross-build
+go run ./cmd/pinbox
+```
+
+`github.com/egoist/mygo` 锁定为 `v1.0.0-beta.17`。macOS 正式发版走 `mygo build`。
+
+## 提交与 Changeset
+
+提交信息和 PR 标题使用 Conventional Commits，例如：
+
+```text
+chore: init repo infra
+feat(library): add folder scan
+```
+
+每个 PR 都要带 changeset：
+
+```bash
+npx changeset
+# 纯工程改动、不需要升版本时：
+npx changeset --empty
+```
+
+合并到 `main` 后，Release workflow 只会创建或更新 Version Packages PR，用来改版本号和 `CHANGELOG.md`。它不会自动合并，也不会自动 publish 或创建 GitHub Release。
+
+截图和本地数据库不要提交进仓库。
+
+## License
+
+[MIT](LICENSE)
