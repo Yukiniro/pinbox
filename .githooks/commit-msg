@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Validate a commit message or PR title against Conventional Commits.
+# Usage: commit-msg <file>
+# Allowed: type(scope): description
+# Types: feat fix docs style refactor perf test build ci chore revert
+# Also allowed: messages starting with "Merge " or "Revert "
+
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: commit-msg <file>" >&2
+  exit 1
+fi
+
+file="$1"
+if [[ ! -f "$file" ]]; then
+  echo "commit-msg: file not found: $file" >&2
+  exit 1
+fi
+
+# First non-empty, non-comment line is the subject.
+subject=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line%$'\r'}"
+  [[ -z "$line" ]] && continue
+  [[ "$line" == \#* ]] && continue
+  subject="$line"
+  break
+done < "$file"
+
+if [[ -z "$subject" ]]; then
+  echo "Commit message is empty." >&2
+  echo "Use Conventional Commits, for example: chore: init repo infra" >&2
+  exit 1
+fi
+
+if [[ "$subject" == Merge\ * || "$subject" == Revert\ * ]]; then
+  exit 0
+fi
+
+# type(scope): description   — scope is optional; ": " and a non-empty description are required.
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9._/-]+\))?: .+'
+
+if [[ "$subject" =~ $pattern ]]; then
+  exit 0
+fi
+
+cat >&2 <<EOF
+Commit message does not follow Conventional Commits.
+
+  got: $subject
+
+Expected:
+  <type>(optional-scope): <description>
+
+Allowed types:
+  feat fix docs style refactor perf test build ci chore revert
+
+Examples:
+  chore: init repo infra
+  feat(library): add folder scan
+  Merge branch 'main'
+  Revert "feat: something"
+
+Fix the first line of the commit message (or the PR title) and try again.
+EOF
+exit 1

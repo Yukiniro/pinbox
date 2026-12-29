@@ -1,0 +1,14 @@
+{
+  "name": "pinbox",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Local-first desktop personal asset workbench for media, design references, and prompts",
+  "license": "MIT",
+  "scripts": {
+    "changeset": "changeset",
+    "version-packages": "changeset version"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.2.0"
+  }
+}

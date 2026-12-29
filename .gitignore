@@ -1,0 +1,19 @@
+# Build outputs
+dist/
+build/
+*.app
+*.exe
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+
+# Screenshots stay out of git
+shots/
+
+# JS tooling for Changesets only
+node_modules/
+
+# OS
+.DS_Store
