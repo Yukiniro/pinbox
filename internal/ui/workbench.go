@@ -51,6 +51,8 @@ func workbench(sess *Session) {
 	chrome := InspectorOf(sess)
 	myui.Themed(func() *myui.Theme { return myui.Current().Theme() }).
 		Style(s.Width(s.Fill), s.Height(s.Fill)).
+		OnFileDragOver(sess.DropHint.Set).
+		OnFileDrop(sess.HandleDrop).
 		Children(func() {
 			myui.Row().Style(
 				s.Width(s.Fill),
@@ -64,6 +66,7 @@ func workbench(sess *Session) {
 				sidebar(sess)
 				myui.Column().Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0), s.Gap(8)).Children(func() {
 					statusLine(sess)
+					actionsBar(sess)
 					canvas(sess, func() float32 {
 						return CenterPanelWidth(size.Get().Width, chrome.Open.Get(), chrome.Width)
 					})
@@ -72,6 +75,8 @@ func workbench(sess *Session) {
 					inspectorSlot(chrome)
 				})
 			})
+			importDialogs(sess)
+			promptDialogs(sess)
 		})
 }
 
