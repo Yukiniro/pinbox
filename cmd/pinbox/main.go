@@ -44,6 +44,7 @@ func main() {
 			log.Printf("设置窗口图标失败: %v", err)
 		}
 		sess.SetPicker(&ui.NativePicker{Parent: win})
+		sess.SetFilePicker(&ui.NativeFilePicker{Parent: win})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Println(err)

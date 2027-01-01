@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	myui "github.com/egoist/mygo/ui"
@@ -23,6 +24,31 @@ type Session struct {
 	Error       *myui.Signal[string]
 	HasLibrary  *myui.Signal[bool]
 	Assets      *myui.Signal[[]library.Asset]
+
+	filePicker FilePicker
+
+	ImportOpen     *myui.Signal[bool]
+	TextOpen       *myui.Signal[bool]
+	PromptOpen     *myui.Signal[bool]
+	PromptPickOpen *myui.Signal[bool]
+	DropHint       *myui.Signal[bool]
+	PendingFiles   *myui.Signal[[]string]
+	ImportKind     *myui.Signal[string]
+	ImportSpace    *myui.Signal[string]
+	ImportTags     *myui.Signal[string]
+	TextTitle      *myui.Signal[string]
+	TextBody       *myui.Signal[string]
+	TextSource     *myui.Signal[string]
+	TextSpace      *myui.Signal[string]
+	TextTags       *myui.Signal[string]
+	PromptID       *myui.Signal[string]
+	PromptTitle    *myui.Signal[string]
+	PromptBody     *myui.Signal[string]
+	PromptSpace    *myui.Signal[string]
+	PromptTags     *myui.Signal[string]
+	PromptSaved    *myui.Signal[bool]
+	PromptItems    *myui.Signal[[]library.Prompt]
+	promptVars     map[string]*myui.Signal[string]
 }
 
 // NewSession wires config and folder picking. Call Restore before showing UI.
@@ -31,14 +57,37 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		picker = &NativePicker{}
 	}
 	return &Session{
-		store:       store,
-		picker:      picker,
-		LibraryName: myui.NewSignal(""),
-		LibraryPath: myui.NewSignal(""),
-		Notice:      myui.NewSignal(""),
-		Error:       myui.NewSignal(""),
-		HasLibrary:  myui.NewSignal(false),
-		Assets:      myui.NewSignalFunc([]library.Asset{}, nil),
+		store:          store,
+		picker:         picker,
+		filePicker:     &NativeFilePicker{},
+		LibraryName:    myui.NewSignal(""),
+		LibraryPath:    myui.NewSignal(""),
+		Notice:         myui.NewSignal(""),
+		Error:          myui.NewSignal(""),
+		HasLibrary:     myui.NewSignal(false),
+		Assets:         myui.NewSignalFunc([]library.Asset{}, nil),
+		ImportOpen:     myui.NewSignal(false),
+		TextOpen:       myui.NewSignal(false),
+		PromptOpen:     myui.NewSignal(false),
+		PromptPickOpen: myui.NewSignal(false),
+		DropHint:       myui.NewSignal(false),
+		PendingFiles:   myui.NewSignalFunc([]string{}, nil),
+		ImportKind:     myui.NewSignal(importKindAuto),
+		ImportSpace:    myui.NewSignal(""),
+		ImportTags:     myui.NewSignal(""),
+		TextTitle:      myui.NewSignal(""),
+		TextBody:       myui.NewSignal(""),
+		TextSource:     myui.NewSignal(""),
+		TextSpace:      myui.NewSignal(""),
+		TextTags:       myui.NewSignal(""),
+		PromptID:       myui.NewSignal(""),
+		PromptTitle:    myui.NewSignal(""),
+		PromptBody:     myui.NewSignal(""),
+		PromptSpace:    myui.NewSignal(""),
+		PromptTags:     myui.NewSignal(""),
+		PromptSaved:    myui.NewSignal(false),
+		PromptItems:    myui.NewSignalFunc([]library.Prompt{}, nil),
+		promptVars:     map[string]*myui.Signal[string]{},
 	}
 }
 
@@ -203,5 +252,332 @@ func (s *Session) swap(next *library.Library) error {
 			s.Notice.Set("资料库已打开，但无法保存最近路径。")
 		}
 	}
+	s.closeEditors()
 	return nil
+}
+
+const (
+	importKindAuto   = "自动"
+	importKindImage  = "图片"
+	importKindVideo  = "视频"
+	importKindText   = "文本"
+	importKindDesign = "设计资产"
+)
+
+// SetFilePicker replaces the file picker after the native window exists.
+func (s *Session) SetFilePicker(picker FilePicker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if picker != nil {
+		s.filePicker = picker
+	}
+}
+
+// HandleDrop opens the import dialog for files dropped on the window.
+func (s *Session) HandleDrop(paths []string) {
+	s.DropHint.Set(false)
+	if !s.HasLibrary.Peek() {
+		s.Error.Set("请先打开资料库再导入。")
+		return
+	}
+	s.beginImport(paths)
+}
+
+// ImportFromPicker asks for files, then opens the import dialog.
+func (s *Session) ImportFromPicker() {
+	if !s.HasLibrary.Peek() {
+		s.Error.Set("请先打开资料库再导入。")
+		return
+	}
+	s.mu.Lock()
+	picker := s.filePicker
+	s.mu.Unlock()
+	if picker == nil {
+		s.Error.Set("未配置文件选择")
+		return
+	}
+	paths, err := picker.PickFiles("导入文件")
+	if err != nil {
+		s.Error.Set("无法打开文件选择窗口：" + err.Error())
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	s.beginImport(paths)
+}
+
+// ConfirmImport copies pending files into the current library.
+func (s *Session) ConfirmImport() {
+	lib := s.Library()
+	if lib == nil {
+		s.Error.Set("请先打开资料库再导入。")
+		return
+	}
+	paths := append([]string{}, s.PendingFiles.Peek()...)
+	if len(paths) == 0 {
+		s.Error.Set("没有选择要导入的文件")
+		return
+	}
+	opt := library.ImportOptions{
+		Kind:      kindFromImportLabel(s.ImportKind.Peek()),
+		SpaceName: s.ImportSpace.Peek(),
+		Tags:      library.ParseTagList(s.ImportTags.Peek()),
+	}
+	assets, errs := lib.ImportFiles(paths, opt)
+	_ = s.ReloadAssets()
+	s.ImportOpen.Set(false)
+	s.PendingFiles.Set([]string{})
+	if len(errs) > 0 {
+		s.Error.Set(errs[0].Error())
+		if len(assets) > 0 {
+			s.Notice.Set(fmt.Sprintf("已导入 %d 个文件，另有 %d 个没有收进来。", len(assets), len(errs)))
+		} else {
+			s.Notice.Set("")
+		}
+		return
+	}
+	s.Error.Set("")
+	s.Notice.Set(fmt.Sprintf("已导入 %d 个文件。", len(assets)))
+}
+
+// CancelImport closes the import dialog without writing anything.
+func (s *Session) CancelImport() {
+	s.ImportOpen.Set(false)
+	s.PendingFiles.Set([]string{})
+}
+
+// OpenTextDraft shows the snippet editor.
+func (s *Session) OpenTextDraft() {
+	if !s.HasLibrary.Peek() {
+		s.Error.Set("请先打开资料库再新建文本。")
+		return
+	}
+	s.TextTitle.Set("")
+	s.TextBody.Set("")
+	s.TextSource.Set("")
+	s.TextSpace.Set("")
+	s.TextTags.Set("")
+	s.TextOpen.Set(true)
+}
+
+// SaveTextDraft writes a text snippet without a file.
+func (s *Session) SaveTextDraft() {
+	lib := s.Library()
+	if lib == nil {
+		s.Error.Set("请先打开资料库再新建文本。")
+		return
+	}
+	_, err := lib.CreateText(library.TextDraft{
+		Title:     s.TextTitle.Peek(),
+		Body:      s.TextBody.Peek(),
+		Source:    s.TextSource.Peek(),
+		SpaceName: s.TextSpace.Peek(),
+		Tags:      library.ParseTagList(s.TextTags.Peek()),
+	})
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	_ = s.ReloadAssets()
+	s.TextOpen.Set(false)
+	s.Error.Set("")
+	s.Notice.Set("已保存文本摘录。")
+}
+
+// OpenNewPrompt shows a blank prompt editor.
+func (s *Session) OpenNewPrompt() {
+	if !s.HasLibrary.Peek() {
+		s.Error.Set("请先打开资料库再新建提示词。")
+		return
+	}
+	s.resetPromptForm()
+	s.PromptOpen.Set(true)
+}
+
+// OpenPromptPicker lists existing prompts so one can be reopened.
+func (s *Session) OpenPromptPicker() {
+	if !s.HasLibrary.Peek() {
+		s.Error.Set("请先打开资料库再打开提示词。")
+		return
+	}
+	if err := s.reloadPrompts(); err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.PromptPickOpen.Set(true)
+}
+
+// OpenPrompt loads a saved prompt into the editor.
+func (s *Session) OpenPrompt(id string) {
+	lib := s.Library()
+	if lib == nil {
+		s.Error.Set("请先打开资料库再打开提示词。")
+		return
+	}
+	p, err := lib.GetPrompt(id)
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.resetPromptForm()
+	s.PromptID.Set(p.ID)
+	s.PromptTitle.Set(p.Title)
+	s.PromptBody.Set(p.Body)
+	s.PromptSpace.Set(p.SpaceName)
+	s.PromptTags.Set(joinTagNames(p.Tags))
+	s.PromptSaved.Set(true)
+	s.PromptPickOpen.Set(false)
+	s.PromptOpen.Set(true)
+}
+
+// SavePrompt creates or updates the prompt currently in the editor.
+func (s *Session) SavePrompt() {
+	lib := s.Library()
+	if lib == nil {
+		s.Error.Set("请先打开资料库再保存提示词。")
+		return
+	}
+	draft := library.PromptDraft{
+		Title:     s.PromptTitle.Peek(),
+		Body:      s.PromptBody.Peek(),
+		SpaceName: s.PromptSpace.Peek(),
+		Tags:      library.ParseTagList(s.PromptTags.Peek()),
+	}
+	var (
+		asset library.Asset
+		err   error
+	)
+	if id := s.PromptID.Peek(); id == "" {
+		asset, err = lib.CreatePrompt(draft)
+	} else {
+		asset, err = lib.UpdatePrompt(id, draft)
+	}
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.PromptID.Set(asset.ID)
+	s.PromptSaved.Set(true)
+	_ = s.ReloadAssets()
+	_ = s.reloadPrompts()
+	s.Error.Set("")
+	s.Notice.Set("已保存提示词。")
+}
+
+// CurrentPrompt is the editor contents as a prompt view.
+func (s *Session) CurrentPrompt() library.Prompt {
+	return library.AsPrompt(library.Asset{
+		ID:    s.PromptID.Peek(),
+		Kind:  library.KindPrompt,
+		Title: s.PromptTitle.Peek(),
+		Body:  s.PromptBody.Peek(),
+	})
+}
+
+// PromptVarSignal returns the fill-in field for one variable name.
+func (s *Session) PromptVarSignal(name string) *myui.Signal[string] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.promptVars == nil {
+		s.promptVars = map[string]*myui.Signal[string]{}
+	}
+	if sig, ok := s.promptVars[name]; ok {
+		return sig
+	}
+	sig := myui.NewSignal("")
+	s.promptVars[name] = sig
+	return sig
+}
+
+// PromptVarValues reads the current fill-in values.
+func (s *Session) PromptVarValues() map[string]string {
+	p := s.CurrentPrompt()
+	out := make(map[string]string, len(p.Variables))
+	for _, name := range p.Variables {
+		out[name] = s.PromptVarSignal(name).Peek()
+	}
+	return out
+}
+
+// PromptClipboardText returns rendered or raw prompt text for copying.
+func (s *Session) PromptClipboardText(raw bool) string {
+	return library.PromptCopyText(s.CurrentPrompt(), s.PromptVarValues(), raw)
+}
+
+func (s *Session) beginImport(paths []string) {
+	clean := make([]string, 0, len(paths))
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path != "" {
+			clean = append(clean, path)
+		}
+	}
+	if len(clean) == 0 {
+		s.Error.Set("没有选择要导入的文件")
+		return
+	}
+	s.PendingFiles.Set(clean)
+	s.ImportKind.Set(importKindAuto)
+	s.ImportSpace.Set("")
+	s.ImportTags.Set("")
+	s.Error.Set("")
+	s.ImportOpen.Set(true)
+}
+
+func (s *Session) resetPromptForm() {
+	s.PromptID.Set("")
+	s.PromptTitle.Set("")
+	s.PromptBody.Set("")
+	s.PromptSpace.Set("")
+	s.PromptTags.Set("")
+	s.PromptSaved.Set(false)
+	s.mu.Lock()
+	s.promptVars = map[string]*myui.Signal[string]{}
+	s.mu.Unlock()
+}
+
+func (s *Session) reloadPrompts() error {
+	lib := s.Library()
+	if lib == nil {
+		s.PromptItems.Set([]library.Prompt{})
+		return nil
+	}
+	items, err := lib.ListPrompts()
+	if err != nil {
+		return err
+	}
+	s.PromptItems.Set(items)
+	return nil
+}
+
+func (s *Session) closeEditors() {
+	s.ImportOpen.Set(false)
+	s.TextOpen.Set(false)
+	s.PromptOpen.Set(false)
+	s.PromptPickOpen.Set(false)
+	s.PendingFiles.Set([]string{})
+}
+
+func kindFromImportLabel(label string) library.Kind {
+	switch label {
+	case importKindImage:
+		return library.KindImage
+	case importKindVideo:
+		return library.KindVideo
+	case importKindText:
+		return library.KindText
+	case importKindDesign:
+		return library.KindDesign
+	default:
+		return ""
+	}
+}
+
+func joinTagNames(tags []library.Tag) string {
+	names := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		names = append(names, tag.Name)
+	}
+	return strings.Join(names, ", ")
 }
