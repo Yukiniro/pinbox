@@ -4,7 +4,7 @@
 
 | 功能 | 入口 | 验证步骤 | 期望结果 | 登记 PR |
 | --- | --- | --- | --- | --- |
-| （尚无） |  |  |  |  |
+| 应用图标与打包配置 | `assets/icon/`、`mygo.json` | `go test -count=1 ./assets/icon`；确认 PNG 为 1024×1024、SVG 可解析；`mygo.json` 的 `icon` 指向该 PNG | 图标可读且合法；配置字段与 MyGo `v1.0.0-beta.17` 一致 |  |
 
 登记时写清楚：
 

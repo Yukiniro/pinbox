@@ -5,7 +5,7 @@ description: Pinbox 功能验证地图。后续每个 v0.1 功能 PR 在这里�
 
 # verify-pinbox
 
-这是 Pinbox 的功能验证骨架。当前仓库只有工程基础设施，还没有 v0.1 业务功能。
+这是 Pinbox 的功能验证骨架。当前已登记应用图标与打包配置；v0.1 业务功能尚未开始。
 
 ## 何时使用
 
@@ -36,4 +36,4 @@ make cross-build
 
 ## 当前状态
 
-尚无 v0.1 功能。基础设施 PR 只需证明 Go 脚手架、提交规范和 Changeset 校验可用。
+v0.1 业务功能尚未开始。应用图标与 `mygo.json` 按功能地图验证；基础设施 PR 仍需证明 Go 脚手架、提交规范和 Changeset 校验可用。
