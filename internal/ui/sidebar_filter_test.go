@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"bytes"
 	"fmt"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -301,24 +299,4 @@ func seedManyTagLibrary(t *testing.T, n int) string {
 		t.Fatal(err)
 	}
 	return root
-}
-
-func saveShotSize(t *testing.T, view func(), path string, dark bool, w, h float32) {
-	t.Helper()
-	tt := myui.NewTester(view, w, h)
-	defer tt.Close()
-	if dark {
-		tt.SetDark(true)
-	}
-	img := tt.Image()
-	if img == nil {
-		t.Fatal("tester image is nil")
-	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
 }

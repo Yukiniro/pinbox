@@ -10,78 +10,52 @@ import (
 	"github.com/Yukiniro/pinbox/internal/theme"
 )
 
-func canvas(sess *Session) {
+func canvas(sess *Session, centerWidth func() float32) {
 	myui.Column().Style(
 		s.Grow(1),
 		s.Height(s.Fill),
+		s.MinWidth(0),
 		s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
 		s.BorderWidth(theme.PanelBorder),
 		s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
 		s.Radius(theme.PanelRadius),
-		s.Padding(16),
+		s.Padding(CanvasPad),
 		s.Gap(12),
+		s.Overflow(s.ClipX),
 	).Children(func() {
 		myui.Show(func() bool { return !sess.HasLibrary.Get() }, func() {
 			onboarding(sess)
 		}, func() {
-			myui.Show(func() bool { return len(sess.Assets.Get()) == 0 }, func() {
+			myui.Show(func() bool { return len(canvasAssets(sess)) == 0 }, func() {
 				emptyLibrary()
 			}, func() {
-				assetList(sess)
+				assetMasonry(sess, centerWidth)
 			})
 		})
 	})
 }
 
-func assetList(sess *Session) {
+// canvasAssets is the subset the waterfall consumes. Later filter/search
+// work writes the narrowed list into sess.Assets.
+func canvasAssets(sess *Session) []library.Asset {
+	if sess == nil || sess.Assets == nil {
+		return nil
+	}
+	return sess.Assets.Get()
+}
+
+func assetMasonry(sess *Session, centerWidth func() float32) {
 	myui.Text(func() string {
-		return fmt.Sprintf("%d 条资产", len(sess.Assets.Get()))
+		return fmt.Sprintf("%d 条资产", len(canvasAssets(sess)))
 	}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-	myui.ScrollView().Style(s.Grow(1), s.Gap(8)).Children(func() {
-		myui.For(sess.Assets, func(a library.Asset) string { return a.ID }, func(a library.Asset) {
-			assetCard(a)
+	myui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.Scroll)).Children(func() {
+		myui.Dynamic(func() {
+			assets := canvasAssets(sess)
+			width := float32(0)
+			if centerWidth != nil {
+				width = centerWidth()
+			}
+			Waterfall(sess, assets, width)
 		})
 	})
-}
-
-func assetCard(a library.Asset) {
-	myui.Column().Style(
-		s.Width(s.Fill),
-		s.Padding(12),
-		s.Gap(4),
-		s.Radius(10),
-		s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Card }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
-	).Children(func() {
-		title := a.Title
-		if title == "" {
-			title = "未命名资产"
-		}
-		myui.Text(title).Style(s.FontWeight(s.Medium))
-		myui.Text(kindLabel(a.Kind)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-		if a.RelPath != "" {
-			myui.Text(a.RelPath).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-		}
-		if a.Notes != "" {
-			myui.Text(a.Notes).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
-		}
-	})
-}
-
-func kindLabel(k library.Kind) string {
-	switch k {
-	case library.KindImage:
-		return "图片"
-	case library.KindVideo:
-		return "视频"
-	case library.KindText:
-		return "文本"
-	case library.KindDesign:
-		return "设计资产"
-	case library.KindPrompt:
-		return "提示词"
-	default:
-		return string(k)
-	}
 }
