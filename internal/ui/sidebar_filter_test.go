@@ -202,6 +202,86 @@ func TestCompactSidebarAt780DoesNotClipTagRows(t *testing.T) {
 	}
 }
 
+func TestImportCreateEditRefreshesFacetsAndFilters(t *testing.T) {
+	root := createEmptyLibrary(t, "导入筛选库")
+	sess, _ := newTestSession(t, nil)
+	if err := sess.OpenAt(root); err != nil {
+		t.Fatal(err)
+	}
+	tt := myui.NewTester(View(sess), 1200, 780)
+	t.Cleanup(tt.Close)
+
+	img := writeImportFile(t, t.TempDir(), "官网首页.png", tinyPNGBytes(t))
+	sess.HandleDrop([]string{img})
+	sess.ImportSpace.Set("官网")
+	sess.ImportTags.Set("截图")
+	sess.ConfirmImport()
+	if sess.LibraryCount.Peek() != 1 {
+		t.Fatalf("library count after import = %d", sess.LibraryCount.Peek())
+	}
+	if !facetHas(sess.Facets.Peek().Kinds, "图片", 1) || !facetHas(sess.Facets.Peek().Spaces, "官网", 1) || !facetHas(sess.Facets.Peek().Tags, "截图", 1) {
+		t.Fatalf("facets after import = %+v", sess.Facets.Peek())
+	}
+	if !tt.HasText("官网首页") || !tt.HasText("官网") || !tt.HasText("截图") {
+		t.Fatalf("imported asset missing from filtered view, texts=%q", tt.Texts())
+	}
+
+	sess.SelectKind(string(library.KindVideo))
+	if len(sess.Assets.Get()) != 0 || !tt.HasText("没有匹配的资产") {
+		t.Fatalf("video filter should hide imported image, assets=%d texts=%q", len(sess.Assets.Get()), tt.Texts())
+	}
+
+	sess.TextTitle.Set("组件今日最高")
+	sess.TextBody.Set("今日最高来自桌面组件。")
+	sess.TextSpace.Set("产品")
+	sess.TextTags.Set("组件")
+	sess.SaveTextDraft()
+	if sess.LibraryCount.Peek() != 2 {
+		t.Fatalf("library count after text = %d", sess.LibraryCount.Peek())
+	}
+	if !facetHas(sess.Facets.Peek().Kinds, "文本", 1) {
+		t.Fatalf("text facet missing after create, facets=%+v", sess.Facets.Peek())
+	}
+	if len(sess.Assets.Get()) != 0 {
+		t.Fatalf("video filter kept new text, assets=%#v", sess.Assets.Get())
+	}
+
+	sess.ClearFilters()
+	sess.PromptTitle.Set("图标背景修改提示词")
+	sess.PromptBody.Set("把 {{产品名}} 的背景改成 {{颜色}}。")
+	sess.PromptSpace.Set("品牌")
+	sess.PromptTags.Set("图标")
+	sess.SavePrompt()
+	if sess.LibraryCount.Peek() != 3 || !facetHas(sess.Facets.Peek().Kinds, "提示词", 1) {
+		t.Fatalf("prompt create did not refresh facets, count=%d facets=%+v", sess.LibraryCount.Peek(), sess.Facets.Peek())
+	}
+
+	sess.PromptTitle.Set("晒否图标提示词")
+	sess.SavePrompt()
+	sess.SelectKind(string(library.KindPrompt))
+	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否图标提示词" {
+		t.Fatalf("edited prompt missing from filter, assets=%#v", sess.Assets.Get())
+	}
+	if !tt.HasText("晒否图标提示词") {
+		t.Fatalf("edited prompt title missing, texts=%q", tt.Texts())
+	}
+
+	sess.ClearFilters()
+	sess.ApplyLiveQuery("晒否")
+	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否图标提示词" {
+		t.Fatalf("search after edit = %#v", sess.Assets.Get())
+	}
+}
+
+func facetHas(items []library.FacetCount, label string, count int) bool {
+	for _, item := range items {
+		if item.Label == label && item.Count == count {
+			return true
+		}
+	}
+	return false
+}
+
 func TestFilterSearchLightAndDark(t *testing.T) {
 	root := seedFilterUILibrary(t)
 	sess, _ := newTestSession(t, nil)

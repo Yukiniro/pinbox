@@ -18,7 +18,8 @@
 6. 清空后再输入 `saifo`，确认能命中对应标题或正文
 7. 输入没有命中的词，确认中间显示「没有匹配的资产」和清除按钮，而不是空白或空库文案
 8. 用 `ui.NewTester` 把窗口高度设为 780，确认侧栏可独立滚动，露出来的标签行完整可见、可点
-9. 需要截图时：
+9. 导入、新建文本或保存提示词后，确认侧栏数量和当前筛选结果一起更新
+10. 需要截图时：
 
 ```bash
 PINBOX_SCREENSHOT_DIR=/tmp/pinbox-shots go test -count=1 ./internal/ui -run TestFilterSearchScreenshots
