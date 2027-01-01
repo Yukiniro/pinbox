@@ -1,5 +1,9 @@
 # Pinbox
 
+<p align="left">
+  <img src="assets/icon/pinbox-icon.png" alt="Pinbox" width="96" height="96" />
+</p>
+
 本地优先的桌面个人资产工作台，用来整理媒体、设计参考和提示词。
 
 当前仓库处于工程初始化阶段：提交规范、Changesets 发版流程、Go + MyGo 脚手架和 CI 已就绪，v0.1 功能尚未开始。
@@ -28,6 +32,8 @@ go run ./cmd/pinbox
 ```
 
 `github.com/egoist/mygo` 锁定为 `v1.0.0-beta.17`。macOS 正式发版走 `mygo build`。
+
+应用图标原件在 `assets/icon/`：`pinbox-icon.svg` 是矢量稿，`pinbox-icon.png` 是 1024×1024 打包图。`mygo.json` 用已核实的字段把它接到 MyGo：`name`、`identifier`、`icon`、`main`。
 
 ## 提交与 Changeset
 

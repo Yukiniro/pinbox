@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <path id="case" d="M400 100H624C722 100 769 100 812 122C851 142 882 173 902 212C924 255 924 302 924 400V624C924 722 924 769 902 812C882 851 851 882 812 902C769 924 722 924 624 924H400C302 924 255 924 212 902C173 882 142 851 122 812C100 769 100 722 100 624V400C100 302 100 255 122 212C142 173 173 142 212 122C255 100 302 100 400 100Z"/>
+    <filter id="ambient" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="contact" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#525255"/>
+      <stop offset=".46" stop-color="#333336"/>
+      <stop offset="1" stop-color="#050506"/>
+    </linearGradient>
+    <linearGradient id="surface" x1="0" y1="0" x2="0.32" y2="1">
+      <stop offset="0" stop-color="#29292b"/>
+      <stop offset=".44" stop-color="#19191b"/>
+      <stop offset=".9" stop-color="#111113"/>
+      <stop offset="1" stop-color="#0d0d0f"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".24"/>
+      <stop offset=".48" stop-color="#ffffff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".1"/>
+    </linearGradient>
+    <path id="cut" fill-rule="evenodd" clip-rule="evenodd" d="M312 244H556C683 244 764 318 764 440C764 560 683 636 556 636H456V784H312ZM456 366V514H550C596 514 622 488 622 440C622 392 596 366 550 366ZM764 728A56 56 0 1 1 652 728A56 56 0 1 1 764 728Z"/>
+    <mask id="punch" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="white"/>
+      <use xlink:href="#cut" fill="black"/>
+    </mask>
+    <linearGradient id="inlay" x1=".25" y1=".05" x2=".74" y2="1">
+      <stop stop-color="#eeeef0"/>
+      <stop offset=".47" stop-color="#f9f9fa"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1">
+      <stop stop-color="#0a0a0b"/>
+      <stop offset=".55" stop-color="#38383b"/>
+      <stop offset="1" stop-color="#68686c"/>
+    </linearGradient>
+    <g id="plate" mask="url(#punch)">
+      <use xlink:href="#case" transform="translate(4.096 2.096) scale(.992)"/>
+    </g>
+  </defs>
+
+  <use xlink:href="#case" y="20" fill="#101016" opacity=".26" filter="url(#ambient)"/>
+  <use xlink:href="#case" y="5" fill="#111117" opacity=".21" filter="url(#contact)"/>
+  <use xlink:href="#case" fill="url(#rim)" stroke="#0b0b0d" stroke-width="2"/>
+  <rect x="270" y="198" width="535" height="628" fill="url(#inlay)"/>
+  <use xlink:href="#plate" fill="#0b0b0d" y="4" opacity=".32" filter="url(#contact)"/>
+  <use xlink:href="#plate" fill="url(#surface)"/>
+  <use xlink:href="#case" transform="translate(4.096 2.096) scale(.992)" fill="none" stroke="url(#glint)" stroke-width="3"/>
+  <use xlink:href="#cut" fill="none" stroke="url(#bevel)" stroke-width="3"/>
+</svg>
