@@ -1,0 +1,137 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const (
+	dirName  = "Pinbox"
+	fileName = "config.json"
+	envPath  = "PINBOX_CONFIG"
+)
+
+// Preferences are the local app settings persisted outside any library.
+type Preferences struct {
+	LastLibraryPath string `json:"lastLibraryPath"`
+}
+
+// Store reads and writes Preferences at a concrete file path.
+type Store struct {
+	path string
+}
+
+// DefaultPath is os.UserConfigDir()/Pinbox/config.json, unless PINBOX_CONFIG
+// points at a file. Tests should pass an explicit path to Open.
+func DefaultPath() (string, error) {
+	if p := strings.TrimSpace(os.Getenv(envPath)); p != "" {
+		return p, nil
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, dirName, fileName), nil
+}
+
+// Open binds a store to path. An empty path uses DefaultPath.
+func Open(path string) (*Store, error) {
+	if strings.TrimSpace(path) == "" {
+		var err error
+		path, err = DefaultPath()
+		if err != nil {
+			return nil, err
+		}
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{path: abs}, nil
+}
+
+// Path is the config file this store writes.
+func (s *Store) Path() string {
+	if s == nil {
+		return ""
+	}
+	return s.path
+}
+
+// Load returns saved preferences. A missing file is an empty first run.
+func (s *Store) Load() (Preferences, error) {
+	if s == nil {
+		return Preferences{}, errors.New("配置存储未初始化")
+	}
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return Preferences{}, nil
+		}
+		return Preferences{}, err
+	}
+	var prefs Preferences
+	if err := json.Unmarshal(data, &prefs); err != nil {
+		return Preferences{}, err
+	}
+	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	return prefs, nil
+}
+
+// Save writes preferences, creating the parent directory when needed.
+func (s *Store) Save(prefs Preferences) error {
+	if s == nil {
+		return errors.New("配置存储未初始化")
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	data, err := json.MarshalIndent(prefs, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}
+
+// RememberLibrary stores the library folder that should reopen next launch.
+func (s *Store) RememberLibrary(libraryPath string) error {
+	prefs, err := s.Load()
+	if err != nil {
+		prefs = Preferences{}
+	}
+	prefs.LastLibraryPath = strings.TrimSpace(libraryPath)
+	return s.Save(prefs)
+}
+
+// Restore describes how startup should treat the last library path.
+type Restore struct {
+	Path    string
+	Notice  string
+	Missing bool
+}
+
+// RestoreLastLibrary returns the last path when the folder still exists.
+// A moved or deleted folder falls back to the empty onboarding state.
+func RestoreLastLibrary(prefs Preferences) Restore {
+	path := strings.TrimSpace(prefs.LastLibraryPath)
+	if path == "" {
+		return Restore{}
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return Restore{
+			Notice:  "上次打开的资料库已找不到。请新建一个资料库，或选择已有的资料库文件夹。",
+			Missing: true,
+		}
+	}
+	return Restore{Path: path}
+}

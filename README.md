@@ -6,7 +6,7 @@
 
 本地优先的桌面个人资产工作台，用来整理媒体、设计参考和提示词。
 
-当前仓库处于工程初始化阶段：提交规范、Changesets 发版流程、Go + MyGo 脚手架和 CI 已就绪，v0.1 功能尚未开始。
+当前已具备本地资料库的新建、打开、切换，以及整夹复制后重新打开。导入、筛选、瀑布流和检视器仍由后续功能补齐。
 
 ## 开发
 
@@ -29,7 +29,10 @@ make vet
 make test
 make cross-build
 go run ./cmd/pinbox
+go run ./cmd/pinbox -library /path/to/library
 ```
+
+资料库是一个普通文件夹，内含 `library.db` 和 `files/`。数据库只保存相对路径，整个文件夹复制到别处后仍可打开。上次打开的路径写在用户配置目录的 `Pinbox/config.json`。
 
 `github.com/egoist/mygo` 锁定为 `v1.0.0-beta.17`。macOS 正式发版走 `mygo build`。
 
