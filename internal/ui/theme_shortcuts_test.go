@@ -66,6 +66,47 @@ func TestLiveThemeToggleUpdatesWorkbenchAndKeepsSoftGraySelection(t *testing.T) 
 	}
 }
 
+func TestLiveThemeToggleUpdatesOpenInspector(t *testing.T) {
+	root := seedLibrary(t, "检视换肤库", "Saifo App 图标")
+	sess, _ := newTestSession(t, nil)
+	if err := sess.OpenAt(root); err != nil {
+		t.Fatal(err)
+	}
+	tt := myui.NewTester(View(sess), 1200, 780)
+	t.Cleanup(tt.Close)
+
+	if err := tt.Click("card:Saifo App 图标"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tt.Find("inspector-slot"); !ok {
+		t.Fatal("inspector did not open before theme toggle")
+	}
+
+	if err := tt.Click("暗色外观"); err != nil {
+		t.Fatal(err)
+	}
+	if !InspectorOf(sess).Open.Peek() || sess.SelectedID.Peek() == "" {
+		t.Fatal("dark toggle closed the open inspector")
+	}
+	if _, ok := tt.Find("inspector-slot"); !ok || !tt.HasText("关闭检视器") {
+		t.Fatalf("dark inspector missing, texts=%q", tt.Texts())
+	}
+	assertChromeColor(t, tt, theme.DarkChrome)
+	assertInspectorPanelColor(t, tt, theme.DarkPanel)
+
+	if err := tt.Click("浅色外观"); err != nil {
+		t.Fatal(err)
+	}
+	if !InspectorOf(sess).Open.Peek() || sess.SelectedID.Peek() == "" {
+		t.Fatal("light toggle closed the open inspector")
+	}
+	if _, ok := tt.Find("inspector-slot"); !ok || !tt.HasText("关闭检视器") {
+		t.Fatalf("light inspector missing, texts=%q", tt.Texts())
+	}
+	assertChromeColor(t, tt, theme.LightChrome)
+	assertInspectorPanelColor(t, tt, theme.LightPanel)
+}
+
 func TestThemePreferenceRestoresAcrossReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	root := seedLibrary(t, "重开库", "Saifo App 图标")
@@ -140,6 +181,10 @@ func TestThemeAndShortcutScreenshots(t *testing.T) {
 		light.Close()
 		t.Fatal(err)
 	}
+	if err := light.Click("card:Saifo App 图标"); err != nil {
+		light.Close()
+		t.Fatal(err)
+	}
 	writeTesterShot(t, light, filepath.Join(dir, "theme-toggle-light.png"))
 	light.Close()
 
@@ -148,6 +193,10 @@ func TestThemeAndShortcutScreenshots(t *testing.T) {
 		t.Fatal("could not switch to dark for screenshot")
 	}
 	dark := myui.NewTester(View(sess), 1200, 780)
+	if err := dark.Click("card:Saifo App 图标"); err != nil {
+		dark.Close()
+		t.Fatal(err)
+	}
 	writeTesterShot(t, dark, filepath.Join(dir, "theme-toggle-dark.png"))
 	dark.Close()
 }
@@ -171,6 +220,28 @@ func assertChromeColor(t *testing.T, tt *myui.Tester, hex string) {
 	got := img.RGBAAt(2, 2)
 	if !nearColor(got, want, 8) {
 		t.Fatalf("chrome pixel = %#v, want %s", got, hex)
+	}
+}
+
+func assertInspectorPanelColor(t *testing.T, tt *myui.Tester, hex string) {
+	t.Helper()
+	slot, ok := tt.Find("inspector-slot")
+	if !ok {
+		t.Fatal("inspector slot missing while checking theme")
+	}
+	img := tt.Image()
+	if img == nil {
+		t.Fatal("tester image is nil")
+	}
+	x := int(slot.X + 16)
+	y := int(slot.Y + 16)
+	if x < 0 || y < 0 || x >= img.Bounds().Dx() || y >= img.Bounds().Dy() {
+		t.Fatalf("inspector sample point out of bounds: %d,%d slot=%+v", x, y, slot)
+	}
+	want := parseHexColor(t, hex)
+	got := img.RGBAAt(x, y)
+	if !nearColor(got, want, 12) {
+		t.Fatalf("inspector panel pixel = %#v, want %s at %d,%d", got, hex, x, y)
 	}
 }
 

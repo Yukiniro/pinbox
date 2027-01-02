@@ -56,22 +56,42 @@ func TestCopyShortcutCopiesActivePromptWithoutHijackingInput(t *testing.T) {
 			verbatim = p
 		}
 	}
-	sess.OpenPrompt(withVars.ID)
-	sess.PromptVarSignal("产品名").Set("晒否")
-	sess.PromptVarSignal("颜色").Set("暮光")
-	sess.PromptOpen.Set(false)
-	InspectorOf(sess).Open.Set(true)
-	tt.Frame()
 
-	tt.Key(myui.Cmd|myui.Shift, myui.KeyC)
-	if got := tt.Clipboard(); got != "把 晒否 的背景改成 暮光。" {
-		t.Fatalf("rendered shortcut copy = %q", got)
+	if err := tt.Click("card:" + withVars.Title); err != nil {
+		t.Fatal(err)
+	}
+	if !InspectorOf(sess).Open.Peek() || sess.InspectorAsset.Peek().ID != withVars.ID {
+		t.Fatalf("inspector did not open the prompt card, id=%q open=%v", sess.SelectedID.Peek(), InspectorOf(sess).Open.Peek())
+	}
+	typeInto(t, tt, "检视变量产品名", "晒否")
+	typeInto(t, tt, "检视变量颜色", "暮光")
+	if !tt.Focused("检视变量颜色") {
+		t.Fatal("inspector variable field did not keep typing focus")
 	}
 
-	sess.OpenPrompt(verbatim.ID)
-	sess.PromptOpen.Set(false)
-	InspectorOf(sess).Open.Set(true)
-	tt.Frame()
+	tt.SetClipboard("")
+	tt.Key(myui.Cmd|myui.Shift, myui.KeyC)
+	if got := tt.Clipboard(); got != "" {
+		t.Fatalf("copy shortcut stole inspector typing focus, clipboard = %q", got)
+	}
+
+	if err := tt.Click("全部"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Focused("检视变量颜色") || tt.Focused("检视变量产品名") {
+		t.Fatal("clicking the sidebar left typing focus in the inspector")
+	}
+	tt.Key(myui.Cmd|myui.Shift, myui.KeyC)
+	if got := tt.Clipboard(); got != "把 晒否 的背景改成 暮光。" {
+		t.Fatalf("rendered shortcut copy = %q lastCopied=%q", got, sess.lastCopied)
+	}
+	if sess.lastCopied != "把 晒否 的背景改成 暮光。" {
+		t.Fatalf("CopyActivePrompt lastCopied = %q", sess.lastCopied)
+	}
+
+	if err := tt.Click("card:" + verbatim.Title); err != nil {
+		t.Fatal(err)
+	}
 	tt.Key(myui.Cmd|myui.Shift, myui.KeyC)
 	if got := tt.Clipboard(); got != verbatim.Body {
 		t.Fatalf("verbatim shortcut copy = %q", got)
@@ -96,12 +116,9 @@ func TestCopyShortcutCopiesActivePromptWithoutHijackingInput(t *testing.T) {
 		t.Fatalf("copy shortcut stole typing focus, clipboard = %q", got)
 	}
 
-	plain := "keep standard copy"
 	tt.Key(myui.Cmd, myui.KeyC)
-	if got := tt.Clipboard(); got != "输入中的文字" && got != plain {
-		if got != "输入中的文字" {
-			t.Fatalf("Cmd/Ctrl+C changed clipboard to %q", got)
-		}
+	if got := tt.Clipboard(); got != "输入中的文字" {
+		t.Fatalf("Cmd/Ctrl+C changed clipboard to %q", got)
 	}
 }
 
@@ -114,17 +131,33 @@ func TestEscapeClosesInspector(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	InspectorOf(sess).Open.Set(true)
-	tt.Frame()
+	if err := tt.Click("设计资产"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("card:Saifo App 图标"); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := tt.Find("inspector-slot"); !ok {
 		t.Fatal("inspector slot missing before Esc")
+	}
+	if sess.SelectedID.Peek() == "" || !InspectorOf(sess).Open.Peek() {
+		t.Fatal("clicking the card did not open the real inspector")
 	}
 	tt.Key(0, myui.KeyEscape)
 	if InspectorOf(sess).Open.Peek() {
 		t.Fatal("Esc did not close the inspector")
 	}
+	if sess.SelectedID.Peek() != "" {
+		t.Fatalf("Esc left selection %q", sess.SelectedID.Peek())
+	}
+	if sess.InspectorAsset.Peek().ID != "" {
+		t.Fatalf("Esc left inspector asset %q", sess.InspectorAsset.Peek().ID)
+	}
 	if _, ok := tt.Find("inspector-slot"); ok {
 		t.Fatal("inspector slot still visible after Esc")
+	}
+	if sess.Kind.Peek() != string(library.KindDesign) {
+		t.Fatalf("Esc cleared the type filter, kind=%q", sess.Kind.Peek())
 	}
 	if !tt.HasText("Saifo App 图标") {
 		t.Fatalf("closing inspector lost the canvas, texts=%q", tt.Texts())
