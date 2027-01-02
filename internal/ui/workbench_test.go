@@ -78,9 +78,8 @@ func TestSwitchLibraryShowsOnlyThatLibrary(t *testing.T) {
 		t.Fatalf("first library assets missing, texts=%q", tt.Texts())
 	}
 
-	if err := tt.Click("打开资料库"); err != nil {
-		t.Fatal(err)
-	}
+	sess.OpenFromPicker()
+	tt.Frame()
 	if !tt.HasText("资产乙") {
 		t.Fatalf("second library assets missing, texts=%q", tt.Texts())
 	}
@@ -102,9 +101,8 @@ func TestOpenInvalidLibraryKeepsCurrent(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1100, 720)
 	t.Cleanup(tt.Close)
 
-	if err := tt.Click("打开资料库"); err != nil {
-		t.Fatal(err)
-	}
+	sess.OpenFromPicker()
+	tt.Frame()
 	if !tt.HasText("仍在的资产") {
 		t.Fatalf("current library was cleared, texts=%q", tt.Texts())
 	}

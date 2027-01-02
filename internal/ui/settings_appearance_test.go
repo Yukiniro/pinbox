@@ -52,7 +52,7 @@ func TestSettingsAppearanceChoicesSwitchImmediately(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings := myui.NewTester(SettingsView(sess), 520, 400)
+	settings := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(settings.Close)
 
 	if !settings.HasText("跟随系统") || !settings.HasText("浅色") || !settings.HasText("暗色") {
@@ -117,7 +117,7 @@ func TestFollowSystemTracksTesterAppearance(t *testing.T) {
 
 	workbench := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(workbench.Close)
-	settings := myui.NewTester(SettingsView(sess), 520, 400)
+	settings := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(settings.Close)
 
 	workbench.SetDark(true)
@@ -252,17 +252,17 @@ func TestSettingsAppearanceScreenshots(t *testing.T) {
 	darkWorkbench.Close()
 	sess.ChooseTheme(config.ThemeLight)
 
-	light := myui.NewTester(SettingsView(sess), 520, 400)
+	light := myui.NewTester(SettingsView(sess), 520, 460)
 	writeTesterShot(t, light, filepath.Join(dir, "settings-appearance-light.png"))
 	light.Close()
 
 	sess.ChooseTheme(config.ThemeDark)
-	dark := myui.NewTester(SettingsView(sess), 520, 400)
+	dark := myui.NewTester(SettingsView(sess), 520, 460)
 	writeTesterShot(t, dark, filepath.Join(dir, "settings-appearance-dark.png"))
 	dark.Close()
 
 	sess.ChooseTheme(config.ThemeSystem)
-	system := myui.NewTester(SettingsView(sess), 520, 400)
+	system := myui.NewTester(SettingsView(sess), 520, 460)
 	writeTesterShot(t, system, filepath.Join(dir, "settings-appearance-system.png"))
 	system.Close()
 }

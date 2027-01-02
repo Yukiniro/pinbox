@@ -51,27 +51,25 @@ func sidebar(sess *Session, windowHeight func() float32) {
 		}),
 		s.Overflow(s.Clip),
 	).Children(func() {
-		myui.Text("Pinbox").Style(s.FontSize(16), s.FontWeight(s.Bold), s.NoShrink(true))
 		myui.Show(sess.HasLibrary, func() {
-			myui.Column().Style(s.Gap(2), s.NoShrink(true)).Children(func() {
-				myui.Text(sess.LibraryName).Style(s.FontWeight(s.Medium), s.MaxLines(1))
-				myui.Text(sess.LibraryPath).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.MaxLines(func() int {
-						if compact() {
-							return 1
-						}
-						return 3
-					}),
-				)
-			})
+			myui.Text(sess.LibraryName).Style(
+				s.Width(s.Fill),
+				s.MinWidth(0),
+				s.FontSize(16),
+				s.FontWeight(s.Medium),
+				s.MaxLines(1),
+				s.NoShrink(true),
+			)
 		}, func() {
-			myui.Text("尚未打开资料库").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+			myui.Text("尚未打开资料库").Style(
+				s.Width(s.Fill),
+				s.MinWidth(0),
+				s.FontSize(12),
+				s.TextColor(s.Palette.TextMuted),
+				s.MaxLines(1),
+				s.NoShrink(true),
+			)
 		})
-
-		myui.Button("新建资料库").OnClick(sess.CreateFromPicker)
-		myui.Button("打开资料库").OnClick(sess.OpenFromPicker)
 
 		myui.Show(sess.HasLibrary, func() {
 			myui.ScrollView().
@@ -293,12 +291,12 @@ func visibleCollectionFacets(sess *Session) []collectionFacet {
 
 func facetScrollHeight(windowH float32, compact bool) float32 {
 	slot := float32(32)
-	top := float32(188)
-	bottom := float32(124)
+	top := float32(72)
+	bottom := float32(56)
 	if compact {
 		slot = 24
-		top = 156
-		bottom = 116
+		top = 56
+		bottom = 48
 	}
 	avail := windowH - top - bottom
 	if avail < slot {

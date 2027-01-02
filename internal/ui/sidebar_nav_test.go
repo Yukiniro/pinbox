@@ -213,9 +213,8 @@ func TestSwitchLibraryClearsNavFilters(t *testing.T) {
 	if !sess.HasFilter.Peek() {
 		t.Fatal("expected active filters before switch")
 	}
-	if err := tt.Click("打开资料库"); err != nil {
-		t.Fatal(err)
-	}
+	sess.OpenFromPicker()
+	tt.Frame()
 	if picker.Paths != nil && len(picker.Paths) != 0 {
 		t.Fatalf("picker leftover = %v", picker.Paths)
 	}
