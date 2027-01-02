@@ -39,8 +39,8 @@ func InspectorOf(sess *Session) *InspectorChrome {
 // with the Orbit light and dark palettes.
 func View(sess *Session) func() {
 	return func() {
-		c := myui.Current()
-		c.SetThemes(theme.Light(), theme.Dark())
+		bindAppearance(sess)
+		bindShortcuts(sess)
 		myui.Watch(func() string { return sess.Query.Get() }, func(q, _ string) {
 			sess.ApplyLiveQuery(q)
 		})

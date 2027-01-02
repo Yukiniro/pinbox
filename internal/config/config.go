@@ -14,9 +14,28 @@ const (
 	envPath  = "PINBOX_CONFIG"
 )
 
+const (
+	// ThemeLight and ThemeDark are the persisted appearance names.
+	ThemeLight = "light"
+	ThemeDark  = "dark"
+)
+
 // Preferences are the local app settings persisted outside any library.
 type Preferences struct {
 	LastLibraryPath string `json:"lastLibraryPath"`
+	Theme           string `json:"theme,omitempty"`
+}
+
+// NormalizeTheme keeps only the light and dark names Pinbox writes.
+func NormalizeTheme(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case ThemeDark:
+		return ThemeDark
+	case ThemeLight:
+		return ThemeLight
+	default:
+		return ""
+	}
 }
 
 // Store reads and writes Preferences at a concrete file path.
@@ -78,6 +97,7 @@ func (s *Store) Load() (Preferences, error) {
 		return Preferences{}, err
 	}
 	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	prefs.Theme = NormalizeTheme(prefs.Theme)
 	return prefs, nil
 }
 
@@ -90,6 +110,7 @@ func (s *Store) Save(prefs Preferences) error {
 		return err
 	}
 	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	prefs.Theme = NormalizeTheme(prefs.Theme)
 	data, err := json.MarshalIndent(prefs, "", "  ")
 	if err != nil {
 		return err
@@ -109,6 +130,16 @@ func (s *Store) RememberLibrary(libraryPath string) error {
 		prefs = Preferences{}
 	}
 	prefs.LastLibraryPath = strings.TrimSpace(libraryPath)
+	return s.Save(prefs)
+}
+
+// RememberTheme stores the light or dark appearance that should reopen next launch.
+func (s *Store) RememberTheme(themeName string) error {
+	prefs, err := s.Load()
+	if err != nil {
+		prefs = Preferences{}
+	}
+	prefs.Theme = NormalizeTheme(themeName)
 	return s.Save(prefs)
 }
 
