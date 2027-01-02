@@ -21,7 +21,7 @@ func searchBar(sess *Session) {
 			field.OnChange(func() { sess.ApplyLiveQuery(sess.Query.Peek()) })
 			rememberSearchField(sess, field)
 			myui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-				myui.Text(sess.Summary).Style(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1))
+				summaryLabel(sess)
 				myui.Show(sess.HasFilter, func() {
 					myui.Button("清除筛选").OnClick(sess.ClearFilters)
 				})

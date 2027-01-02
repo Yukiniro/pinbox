@@ -1,13 +1,10 @@
 package ui
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	myui "github.com/egoist/mygo/ui"
 
 	"github.com/Yukiniro/pinbox/internal/library"
-	"github.com/Yukiniro/pinbox/internal/theme"
 )
 
 const (
@@ -88,10 +85,8 @@ func sidebar(sess *Session, windowHeight func() float32) {
 				ScrollSnap(s.SnapMandatory).
 				Children(func() {
 					navSection("类型", compact)
-					myui.For(func() []library.FacetCount { return visibleKindFacets(sess) }, facetKey, func(item library.FacetCount) {
-						navItem(item.Label, item.Count, func() bool { return sess.Kind.Get() == item.Value }, func() {
-							sess.SelectKind(item.Value)
-						}, compact)
+					myui.For(func() []string { return visibleKindValues(sess) }, kindNavKey, func(value string) {
+						kindNavItem(value, sess, compact)
 					})
 
 					collectionSection(sess, compact)
@@ -141,7 +136,9 @@ func collectionSection(sess *Session, compact func() bool) {
 				s.NoShrink(true),
 				s.Cursor(s.CursorPointer),
 				s.SnapAlign(s.Start),
+				s.Radius(8),
 			).
+			Style(navChrome(nil)...).
 			Children(func() {
 				myui.Text("集合").Style(
 					s.Grow(1),
@@ -157,15 +154,30 @@ func collectionSection(sess *Session, compact func() bool) {
 				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 			})
 		myui.Show(func() bool { return sess.CollectionsOpen.Get() }, func() {
-			myui.For(func() []collectionFacet { return visibleCollectionFacets(sess) }, collectionKey, func(item collectionFacet) {
-				collectionNavItem(item, sess, compact)
+			myui.For(func() []string { return visibleCollectionKeys(sess) }, collectionNavKey, func(key string) {
+				collectionNavByKey(key, sess, compact)
 			})
 		})
 	})
 }
 
-func navItem(label string, count int, selected func() bool, onClick func(), compact func() bool) {
+func navItem(label string, count func() int, selected func() bool, onClick func(), compact func() bool) {
 	navRow(label, label, nil, count, selected, onClick, compact)
+}
+
+func kindNavItem(value string, sess *Session, compact func() bool) {
+	label := kindNavLabel(value)
+	navItem(label, func() int { return kindFacetCount(sess, value) }, func() bool { return sess.Kind.Get() == value }, func() {
+		sess.SelectKind(value)
+	}, compact)
+}
+
+func collectionNavByKey(key string, sess *Session, compact func() bool) {
+	item, ok := collectionFacetByKey(sess, key)
+	if !ok {
+		return
+	}
+	collectionNavItem(item, sess, compact)
 }
 
 func collectionNavItem(item collectionFacet, sess *Session, compact func() bool) {
@@ -177,10 +189,10 @@ func collectionNavItem(item collectionFacet, sess *Session, compact func() bool)
 		selected = func() bool { return sess.Tag.Get() == item.Value }
 		onClick = func() { sess.SelectTag(item.Value) }
 	}
-	navRow(collectionLabel(item), item.Label, icon, item.Count, selected, onClick, compact)
+	navRow(collectionLabel(item), item.Label, icon, func() int { return collectionFacetCount(sess, item) }, selected, onClick, compact)
 }
 
-func navRow(label, title string, icon *myui.SVG, count int, selected func() bool, onClick func(), compact func() bool) {
+func navRow(label, title string, icon *myui.SVG, count func() int, selected func() bool, onClick func(), compact func() bool) {
 	myui.Row().
 		Label(label).
 		OnClick(onClick).
@@ -199,29 +211,25 @@ func navRow(label, title string, icon *myui.SVG, count int, selected func() bool
 			s.NoShrink(true),
 			s.Cursor(s.CursorPointer),
 			s.SnapAlign(s.Start),
-			s.Background(func() s.Color {
-				if !selected() {
-					return s.RGBA(0, 0, 0, 0)
-				}
-				return theme.Of(myui.Current().Theme()).Select
-			}),
-		).Children(func() {
-		if icon != nil {
-			myui.Icon(icon).Style(
-				s.Width(12),
-				s.Height(12),
-				s.TextColor(s.Palette.TextMuted),
-				s.NoShrink(true),
-			)
-		}
-		myui.Text(title).Style(s.Grow(1), s.MaxLines(1), s.FontSize(func() float32 {
-			if compact() {
-				return 12
+		).
+		Style(navChrome(selected)...).
+		Children(func() {
+			if icon != nil {
+				myui.Icon(icon).Style(
+					s.Width(12),
+					s.Height(12),
+					s.TextColor(s.Palette.TextMuted),
+					s.NoShrink(true),
+				)
 			}
-			return 13
-		}))
-		myui.Text(fmt.Sprintf("%d", count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
-	})
+			myui.Text(title).Style(s.Grow(1), s.MaxLines(1), s.FontSize(func() float32 {
+				if compact() {
+					return 12
+				}
+				return 13
+			}))
+			countLabel(count)
+		})
 }
 
 func navRowHeight(compact func() bool) func() float32 {
@@ -233,11 +241,70 @@ func navRowHeight(compact func() bool) func() float32 {
 	}
 }
 
-func facetKey(item library.FacetCount) string {
-	if item.Value != "" {
-		return item.Value
+func kindNavKey(value string) string {
+	if value != "" {
+		return value
 	}
-	return item.Label
+	return "全部"
+}
+
+func collectionNavKey(key string) string { return key }
+
+func kindNavLabel(value string) string {
+	if value == "" {
+		return "全部"
+	}
+	return kindTitle(library.Kind(value))
+}
+
+func visibleKindValues(sess *Session) []string {
+	items := visibleKindFacets(sess)
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		out = append(out, item.Value)
+	}
+	return out
+}
+
+func visibleCollectionKeys(sess *Session) []string {
+	items := visibleCollectionFacets(sess)
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		out = append(out, collectionKey(item))
+	}
+	return out
+}
+
+func kindFacetCount(sess *Session, value string) int {
+	for _, item := range sess.Facets.Get().Kinds {
+		if item.Value == value {
+			return item.Count
+		}
+	}
+	return 0
+}
+
+func collectionFacetCount(sess *Session, want collectionFacet) int {
+	facets := sess.Facets.Get()
+	list := facets.Spaces
+	if want.Source == collectionTag {
+		list = facets.Tags
+	}
+	for _, item := range list {
+		if item.Value == want.Value {
+			return item.Count
+		}
+	}
+	return 0
+}
+
+func collectionFacetByKey(sess *Session, key string) (collectionFacet, bool) {
+	for _, item := range visibleCollectionFacets(sess) {
+		if collectionKey(item) == key {
+			return item, true
+		}
+	}
+	return collectionFacet{}, false
 }
 
 func collectionKey(item collectionFacet) string {

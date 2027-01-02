@@ -433,8 +433,7 @@ func (s *Session) CopyInspectorHex(hex string) {
 		return
 	}
 	s.writeClipboard(hex)
-	s.InspectorHint.Set("已复制 " + hex)
-	s.Notice.Set("已复制 " + hex)
+	showCopyToast(copiedHexMessage(hex))
 }
 
 // InspectorPromptVarSignal is the fill-in field for one inspector prompt variable.
@@ -465,18 +464,7 @@ func (s *Session) copyInspectorPrompt(raw bool) {
 	p := library.AsPrompt(s.InspectorAsset.Peek())
 	text := library.PromptCopyText(p, s.inspectorPromptValues(), raw)
 	s.writeClipboard(text)
-	if raw {
-		if len(p.Variables) == 0 {
-			s.InspectorHint.Set("已复制提示词全文。")
-			s.Notice.Set("已复制提示词全文。")
-			return
-		}
-		s.InspectorHint.Set("已复制原始模板。")
-		s.Notice.Set("已复制原始模板。")
-		return
-	}
-	s.InspectorHint.Set("已复制填好的提示词。")
-	s.Notice.Set("已复制填好的提示词。")
+	showCopyToast(copiedPromptMessage(raw, len(p.Variables) > 0))
 }
 
 func inspectorPromptFilled(s *Session, p library.Prompt) bool {

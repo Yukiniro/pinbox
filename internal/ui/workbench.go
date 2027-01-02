@@ -42,6 +42,7 @@ func View(sess *Session) func() {
 		BindSettings(sess)
 		bindAppearance(sess)
 		bindShortcuts(sess)
+		bindCopyToast()
 		myui.Watch(func() string { return sess.Query.Get() }, func(q, _ string) {
 			sess.ApplyLiveQuery(q)
 		})

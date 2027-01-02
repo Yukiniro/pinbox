@@ -80,13 +80,5 @@ func promptDialogs(sess *Session) {
 func copyPrompt(sess *Session, raw bool) {
 	text := sess.PromptClipboardText(raw)
 	myui.Current().WriteClipboard(text)
-	if raw {
-		if len(sess.CurrentPrompt().Variables) == 0 {
-			sess.Notice.Set("已复制提示词全文。")
-		} else {
-			sess.Notice.Set("已复制原始模板。")
-		}
-		return
-	}
-	sess.Notice.Set("已复制填好的提示词。")
+	showCopyToast(copiedPromptMessage(raw, len(sess.CurrentPrompt().Variables) > 0))
 }

@@ -21,6 +21,7 @@ func assetCard(sess *Session, a library.Asset) {
 		title = "未命名资产"
 	}
 	aspect := AssetAspect(a)
+	selected := func() bool { return sess != nil && sess.SelectedID.Get() == a.ID }
 	myui.Column().
 		Label("card:"+title).
 		OnClick(func() {
@@ -35,16 +36,10 @@ func assetCard(sess *Session, a library.Asset) {
 			s.Gap(6),
 			s.Radius(10),
 			s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if sess != nil && sess.SelectedID.Get() == a.ID {
-					return theme.Of(myui.Current().Theme()).Select
-				}
-				return theme.Of(myui.Current().Theme()).Card
-			}),
 			s.BorderWidth(cardBorder),
-			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
 			s.Overflow(s.Clip),
 		).
+		Style(cardChrome(selected)...).
 		Children(func() {
 			myui.Box().
 				Style(
