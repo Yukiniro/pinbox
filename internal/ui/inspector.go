@@ -27,20 +27,8 @@ func inspectorSlot(sess *Session, chrome *InspectorChrome, occ *myui.Animated) {
 			s.Overflow(s.Clip),
 		).
 		Children(func() {
-			myui.Row().Style(
-				s.Width(func() float32 {
-					if occ == nil {
-						return width
-					}
-					return occ.Get()
-				}),
-				s.Height(s.Fill),
-				s.Justify(s.End),
-				s.Overflow(s.Clip),
-			).Children(func() {
-				myui.Show(func() bool { return chrome != nil && chrome.Open.Get() }, func() {
-					inspector(sess, chrome)
-				})
+			myui.Show(func() bool { return chrome != nil && chrome.Open.Get() }, func() {
+				inspector(sess, chrome)
 			})
 		})
 }
@@ -48,8 +36,11 @@ func inspectorSlot(sess *Session, chrome *InspectorChrome, occ *myui.Animated) {
 func inspector(sess *Session, chrome *InspectorChrome) {
 	width := chromeWidth(chrome)
 	style := []s.Attr{
+		s.Position(s.Absolute),
+		s.Right(0),
+		s.Top(0),
+		s.Bottom(0),
 		s.Width(width),
-		s.Height(s.Fill),
 		s.NoShrink(true),
 		s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
 		s.BorderWidth(theme.PanelBorder),

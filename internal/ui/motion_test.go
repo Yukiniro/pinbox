@@ -61,6 +61,7 @@ func TestInspectorTransitionYieldsCanvasAndSettlesCleanly(t *testing.T) {
 	if _, ok := tt.Find("inspector-slot"); !ok {
 		t.Fatal("inspector missing mid-transition")
 	}
+	assertInspectorPinnedRight(t, tt, 1280)
 	midCanvas, ok := tt.Find("waterfall")
 	if !ok {
 		t.Fatal("waterfall missing mid-transition")
@@ -354,6 +355,29 @@ func assertInspectorLayoutClean(t *testing.T, tt *myui.Tester, windowW float32) 
 	}
 	if canvas.X+canvas.W > slot.X+1 {
 		t.Fatalf("waterfall overlaps inspector: canvas=%+v inspector=%+v", canvas, slot)
+	}
+	assertInspectorPinnedRight(t, tt, windowW)
+}
+
+func assertInspectorPinnedRight(t *testing.T, tt *myui.Tester, windowW float32) {
+	t.Helper()
+	slot, ok := tt.Find("inspector-slot")
+	if !ok {
+		t.Fatal("inspector slot missing")
+	}
+	if slot.W < DefaultInspectorWidth-1 {
+		t.Fatalf("inspector content width = %.1f, want %.0f so the panel does not squash", slot.W, DefaultInspectorWidth)
+	}
+	right := slot.X + slot.W
+	if right < windowW-WorkbenchPad-1 || right > windowW-WorkbenchPad+2 {
+		t.Fatalf("inspector not pinned to the right edge: slot=%+v window=%.0f", slot, windowW)
+	}
+	closeBtn, ok := tt.Find("关闭检视器")
+	if !ok {
+		t.Fatal("close inspector button missing")
+	}
+	if closeBtn.X+closeBtn.W > windowW-WorkbenchPad+2 {
+		t.Fatalf("close button clipped on the right: %+v window=%.0f", closeBtn, windowW)
 	}
 }
 
