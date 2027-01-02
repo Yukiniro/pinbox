@@ -70,7 +70,20 @@ func TestDefaultPathHonorsEnv(t *testing.T) {
 	}
 }
 
+func TestDefaultStoragePathHonorsEnv(t *testing.T) {
+	custom := filepath.Join(t.TempDir(), "custom-storage")
+	t.Setenv(envStorage, custom)
+	got, err := DefaultStoragePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != custom {
+		t.Fatalf("DefaultStoragePath = %q, want %q", got, custom)
+	}
+}
+
 func TestDefaultStoragePathUsesUserConfigDir(t *testing.T) {
+	t.Setenv(envStorage, "")
 	got, err := DefaultStoragePath()
 	if err != nil {
 		t.Fatal(err)

@@ -31,25 +31,14 @@ func sidebar(sess *Session, windowHeight func() float32) {
 		}),
 		s.Overflow(s.Clip),
 	).Children(func() {
-		myui.Show(sess.HasLibrary, func() {
-			myui.Text(sess.LibraryName).Style(
-				s.Width(s.Fill),
-				s.MinWidth(0),
-				s.FontSize(16),
-				s.FontWeight(s.Medium),
-				s.MaxLines(1),
-				s.NoShrink(true),
-			)
-		}, func() {
-			myui.Text("尚未打开资料库").Style(
-				s.Width(s.Fill),
-				s.MinWidth(0),
-				s.FontSize(12),
-				s.TextColor(s.Palette.TextMuted),
-				s.MaxLines(1),
-				s.NoShrink(true),
-			)
-		})
+		myui.Text("Pinbox").Style(
+			s.Width(s.Fill),
+			s.MinWidth(0),
+			s.FontSize(16),
+			s.FontWeight(s.Medium),
+			s.MaxLines(1),
+			s.NoShrink(true),
+		)
 
 		myui.Show(sess.HasLibrary, func() {
 			myui.ScrollView().

@@ -42,8 +42,11 @@ func TestSidebarNavShowsOnlyTypesAndTags(t *testing.T) {
 	if !tt.HasExactText("全部") || !tt.HasExactText("图片") || !tt.HasExactText("文本") {
 		t.Fatalf("type rows missing, texts=%q", tt.Texts())
 	}
-	if !tt.HasExactText("导航库") {
-		t.Fatalf("library name missing, texts=%q", tt.Texts())
+	if !tt.HasExactText("Pinbox") {
+		t.Fatalf("fixed Pinbox title missing, texts=%q", tt.Texts())
+	}
+	if tt.HasExactText("导航库") {
+		t.Fatalf("sidebar still shows folder name, texts=%q", tt.Texts())
 	}
 	if _, ok := tt.Find("设置"); !ok {
 		t.Fatalf("settings gear missing, texts=%q", tt.Texts())
@@ -185,6 +188,52 @@ func TestSidebarClearsStaleTagAfterInspectorRemoval(t *testing.T) {
 	}
 	if len(sess.Assets.Get()) != sess.LibraryCount.Peek() {
 		t.Fatalf("after stale tag clear assets=%d library=%d", len(sess.Assets.Get()), sess.LibraryCount.Peek())
+	}
+}
+
+func TestSidebarShowsPureMediaTypesAndOpenKinds(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "介质库")
+	lib, err := library.Create(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range []library.Asset{
+		{Kind: library.KindImage, Title: "图标"},
+		{Kind: library.KindText, Title: "提示词正文", Body: "把 {{产品名}} 收好。", Tags: []library.Tag{{Name: "提示词"}}},
+		{Kind: "audio", Title: "旁白"},
+	} {
+		if _, err := lib.InsertAsset(asset); err != nil {
+			_ = lib.Close()
+			t.Fatal(err)
+		}
+	}
+	if err := lib.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	sess, _ := newTestSession(t, nil)
+	if err := sess.OpenAt(root); err != nil {
+		t.Fatal(err)
+	}
+	tt := myui.NewTester(View(sess), 1200, 780)
+	t.Cleanup(tt.Close)
+
+	if !tt.HasExactText("全部") || !tt.HasExactText("图片") || !tt.HasExactText("文本") || !tt.HasExactText("音频") {
+		t.Fatalf("pure media types missing, texts=%q", tt.Texts())
+	}
+	for _, gone := range []string{"设计资产", "视频"} {
+		if tt.HasExactText(gone) {
+			t.Fatalf("sidebar still shows non-media or zero-count type %q, texts=%q", gone, tt.Texts())
+		}
+	}
+	if _, ok := tt.Find("提示词"); !ok {
+		t.Fatalf("prompt tag missing, texts=%q", tt.Texts())
+	}
+	if err := tt.Click("文本"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("提示词正文") {
+		t.Fatalf("text prompt asset missing after type filter, texts=%q", tt.Texts())
 	}
 }
 

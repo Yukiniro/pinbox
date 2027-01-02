@@ -126,7 +126,7 @@ func TestNoMatchShowsChineseEmptyState(t *testing.T) {
 	if !tt.HasText("没有匹配的资产") {
 		t.Fatalf("missing no-match copy, texts=%q", tt.Texts())
 	}
-	if tt.HasText("这个资料库还是空的") {
+	if tt.HasText("还没有资产") {
 		t.Fatal("no-match used the empty-library message")
 	}
 	if err := tt.Click("清除筛选"); err != nil {

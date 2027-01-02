@@ -2,6 +2,9 @@ package ui
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -18,20 +21,21 @@ type Session struct {
 	picker FolderPicker
 	lib    *library.Library
 
-	LibraryName  *myui.Signal[string]
-	LibraryPath  *myui.Signal[string]
-	Notice       *myui.Signal[string]
-	Error        *myui.Signal[string]
-	HasLibrary   *myui.Signal[bool]
-	Assets       *myui.Signal[[]library.Asset]
-	LibraryCount *myui.Signal[int]
-	Query        *myui.Signal[string]
-	Kind         *myui.Signal[string]
-	Tag          *myui.Signal[string]
-	Facets       *myui.Signal[library.FacetCounts]
-	Summary      *myui.Signal[string]
-	HasFilter    *myui.Signal[bool]
-	Theme        *myui.Signal[string]
+	LibraryName        *myui.Signal[string]
+	LibraryPath        *myui.Signal[string]
+	Notice             *myui.Signal[string]
+	Error              *myui.Signal[string]
+	HasLibrary         *myui.Signal[bool]
+	StorageUnavailable *myui.Signal[bool]
+	Assets             *myui.Signal[[]library.Asset]
+	LibraryCount       *myui.Signal[int]
+	Query              *myui.Signal[string]
+	Kind               *myui.Signal[string]
+	Tag                *myui.Signal[string]
+	Facets             *myui.Signal[library.FacetCounts]
+	Summary            *myui.Signal[string]
+	HasFilter          *myui.Signal[bool]
+	Theme              *myui.Signal[string]
 
 	filePicker FilePicker
 
@@ -72,49 +76,50 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		picker = &NativePicker{}
 	}
 	return &Session{
-		store:             store,
-		picker:            picker,
-		filePicker:        &NativeFilePicker{},
-		LibraryName:       myui.NewSignal(""),
-		LibraryPath:       myui.NewSignal(""),
-		Notice:            myui.NewSignal(""),
-		Error:             myui.NewSignal(""),
-		HasLibrary:        myui.NewSignal(false),
-		Assets:            myui.NewSignalFunc([]library.Asset{}, nil),
-		LibraryCount:      myui.NewSignal(0),
-		Query:             myui.NewSignal(""),
-		Kind:              myui.NewSignal(""),
-		Tag:               myui.NewSignal(""),
-		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
-		Summary:           myui.NewSignal("全部资产 · 0 条"),
-		HasFilter:         myui.NewSignal(false),
-		Theme:             myui.NewSignal(config.ThemeSystem),
-		ImportOpen:        myui.NewSignal(false),
-		TextOpen:          myui.NewSignal(false),
-		PromptOpen:        myui.NewSignal(false),
-		PromptPickOpen:    myui.NewSignal(false),
-		DropHint:          myui.NewSignal(false),
-		PendingFiles:      myui.NewSignalFunc([]string{}, nil),
-		ImportKind:        myui.NewSignal(importKindAuto),
-		ImportTags:        myui.NewSignal(""),
-		TextTitle:         myui.NewSignal(""),
-		TextBody:          myui.NewSignal(""),
-		TextSource:        myui.NewSignal(""),
-		TextTags:          myui.NewSignal(""),
-		PromptID:          myui.NewSignal(""),
-		PromptTitle:       myui.NewSignal(""),
-		PromptBody:        myui.NewSignal(""),
-		PromptTags:        myui.NewSignal(""),
-		PromptSaved:       myui.NewSignal(false),
-		PromptItems:       myui.NewSignalFunc([]library.Prompt{}, nil),
-		promptVars:        map[string]*myui.Signal[string]{},
-		SelectedID:        myui.NewSignal(""),
-		InspectorAsset:    myui.NewSignalFunc(library.Asset{}, nil),
-		InspectorNotes:    myui.NewSignal(""),
-		InspectorTagDraft: myui.NewSignal(""),
-		InspectorHint:     myui.NewSignal(""),
-		InspectorVideoErr: myui.NewSignal(""),
-		inspectorVars:     map[string]*myui.Signal[string]{},
+		store:              store,
+		picker:             picker,
+		filePicker:         &NativeFilePicker{},
+		LibraryName:        myui.NewSignal("Pinbox"),
+		LibraryPath:        myui.NewSignal(""),
+		Notice:             myui.NewSignal(""),
+		Error:              myui.NewSignal(""),
+		HasLibrary:         myui.NewSignal(false),
+		StorageUnavailable: myui.NewSignal(false),
+		Assets:             myui.NewSignalFunc([]library.Asset{}, nil),
+		LibraryCount:       myui.NewSignal(0),
+		Query:              myui.NewSignal(""),
+		Kind:               myui.NewSignal(""),
+		Tag:                myui.NewSignal(""),
+		Facets:             myui.NewSignalFunc(library.FacetCounts{}, nil),
+		Summary:            myui.NewSignal("全部资产 · 0 条"),
+		HasFilter:          myui.NewSignal(false),
+		Theme:              myui.NewSignal(config.ThemeSystem),
+		ImportOpen:         myui.NewSignal(false),
+		TextOpen:           myui.NewSignal(false),
+		PromptOpen:         myui.NewSignal(false),
+		PromptPickOpen:     myui.NewSignal(false),
+		DropHint:           myui.NewSignal(false),
+		PendingFiles:       myui.NewSignalFunc([]string{}, nil),
+		ImportKind:         myui.NewSignal(importKindAuto),
+		ImportTags:         myui.NewSignal(""),
+		TextTitle:          myui.NewSignal(""),
+		TextBody:           myui.NewSignal(""),
+		TextSource:         myui.NewSignal(""),
+		TextTags:           myui.NewSignal(""),
+		PromptID:           myui.NewSignal(""),
+		PromptTitle:        myui.NewSignal(""),
+		PromptBody:         myui.NewSignal(""),
+		PromptTags:         myui.NewSignal(""),
+		PromptSaved:        myui.NewSignal(false),
+		PromptItems:        myui.NewSignalFunc([]library.Prompt{}, nil),
+		promptVars:         map[string]*myui.Signal[string]{},
+		SelectedID:         myui.NewSignal(""),
+		InspectorAsset:     myui.NewSignalFunc(library.Asset{}, nil),
+		InspectorNotes:     myui.NewSignal(""),
+		InspectorTagDraft:  myui.NewSignal(""),
+		InspectorHint:      myui.NewSignal(""),
+		InspectorVideoErr:  myui.NewSignal(""),
+		inspectorVars:      map[string]*myui.Signal[string]{},
 	}
 }
 
@@ -134,37 +139,212 @@ func (s *Session) Library() *library.Library {
 	return s.lib
 }
 
-// Restore opens -library or the last saved folder. Failures stay on the
-// onboarding screen with a Chinese notice; they never create a new library.
+const storageReconnectNotice = "已配置的存储位置无法访问。请重新连接，或选择已有的存储。Pinbox 不会在原位置创建空存储。"
+
+// Restore opens -library, the configured storagePath, or the default
+// managed storage. First launch creates a clean v1 store at the default
+// path. A missing custom storagePath never creates an empty database.
 func (s *Session) Restore(explicitPath string) {
 	s.restoreTheme()
 	if explicitPath != "" {
+		s.LibraryPath.Set(explicitPath)
 		if err := s.OpenAt(explicitPath); err != nil {
-			s.Error.Set(err.Error())
-			s.Notice.Set("无法打开指定的资料库。请重新新建或选择资料库。")
+			s.markStorageUnavailable(explicitPath, "无法打开指定的存储位置。")
 		}
 		return
 	}
 	if s.store == nil {
+		s.openManagedStorage("", false)
 		return
 	}
 	prefs, err := s.store.Load()
 	if err != nil {
-		s.Notice.Set("无法读取本地偏好，请新建或选择资料库。")
+		s.Notice.Set("无法读取本地偏好。")
+		s.openManagedStorage("", false)
 		return
 	}
-	restored := config.RestoreLastLibrary(prefs)
-	if restored.Missing {
-		s.Notice.Set(restored.Notice)
+	custom := strings.TrimSpace(prefs.StoragePath) != ""
+	path, err := config.ResolveStoragePath(prefs)
+	if err != nil {
+		s.Notice.Set("无法确定存储位置。")
 		return
 	}
-	if restored.Path == "" {
+	s.openManagedStorage(path, custom)
+}
+
+func (s *Session) openManagedStorage(path string, custom bool) {
+	if strings.TrimSpace(path) == "" {
+		resolved, err := config.DefaultStoragePath()
+		if err != nil {
+			s.Notice.Set("无法确定默认存储位置。")
+			return
+		}
+		path = resolved
+	}
+	s.LibraryPath.Set(path)
+	info, err := os.Stat(path)
+	switch {
+	case err == nil && info.IsDir():
+		if storageLooksOpenable(path) {
+			if openErr := s.OpenAt(path); openErr != nil {
+				s.markStorageUnavailable(path, storageReconnectNotice)
+			}
+			return
+		}
+		empty, emptyErr := storageDirEmpty(path)
+		if emptyErr != nil {
+			s.markStorageUnavailable(path, storageReconnectNotice)
+			return
+		}
+		if empty && !custom {
+			if createErr := s.CreateAt(path); createErr != nil {
+				s.markStorageUnavailable(path, "无法在默认位置创建存储。")
+			}
+			return
+		}
+		s.markStorageUnavailable(path, storageReconnectNotice)
+	case err == nil:
+		s.markStorageUnavailable(path, storageReconnectNotice)
+	case os.IsNotExist(err):
+		if custom {
+			s.markStorageUnavailable(path, storageReconnectNotice)
+			return
+		}
+		if createErr := s.CreateAt(path); createErr != nil {
+			s.markStorageUnavailable(path, "无法在默认位置创建存储。")
+		}
+	default:
+		s.markStorageUnavailable(path, storageReconnectNotice)
+	}
+}
+
+func (s *Session) markStorageUnavailable(path, notice string) {
+	s.HasLibrary.Set(false)
+	s.StorageUnavailable.Set(true)
+	if path != "" {
+		s.LibraryPath.Set(path)
+	}
+	if notice != "" {
+		s.Notice.Set(notice)
+	}
+}
+
+func storageLooksOpenable(path string) bool {
+	_, err := os.Stat(filepath.Join(path, "library.db"))
+	return err == nil
+}
+
+func storageDirEmpty(path string) (bool, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return false, err
+	}
+	return len(entries) == 0, nil
+}
+
+// ReconnectStorage retries the configured or last shown storage path.
+func (s *Session) ReconnectStorage() {
+	path := strings.TrimSpace(s.LibraryPath.Peek())
+	if path == "" && s.store != nil {
+		if prefs, err := s.store.Load(); err == nil {
+			path, _ = config.ResolveStoragePath(prefs)
+		}
+	}
+	if path == "" {
+		s.Notice.Set(storageReconnectNotice)
 		return
 	}
-	if err := s.OpenAt(restored.Path); err != nil {
+	if err := s.OpenAt(path); err != nil {
+		s.markStorageUnavailable(path, storageReconnectNotice)
+	}
+}
+
+// OpenExistingStorageFromPicker points Pinbox at an existing managed folder.
+func (s *Session) OpenExistingStorageFromPicker() {
+	path, err := s.pick("选择已有存储")
+	if err != nil {
+		s.Error.Set("无法打开文件夹选择窗口：" + err.Error())
+		return
+	}
+	if path == "" {
+		return
+	}
+	if err := s.OpenAt(path); err != nil {
+		if s.Library() == nil {
+			s.markStorageUnavailable(s.LibraryPath.Peek(), storageReconnectNotice)
+		}
+	}
+}
+
+// ChangeStorageFromPicker asks for an empty folder and relocates storage.
+func (s *Session) ChangeStorageFromPicker() {
+	if s.Library() == nil {
+		s.Error.Set("请先打开存储再更改位置。")
+		return
+	}
+	path, err := s.pick("更改存储位置")
+	if err != nil {
+		s.Error.Set("无法打开文件夹选择窗口：" + err.Error())
+		return
+	}
+	if path == "" {
+		return
+	}
+	if err := s.RelocateTo(path); err != nil {
 		s.Error.Set(err.Error())
-		s.Notice.Set("上次打开的资料库无法使用。请新建一个资料库，或选择已有的资料库文件夹。")
 	}
+}
+
+// RelocateTo copies the current storage to dst, saves storagePath, and
+// reopens the new folder. The original directory stays in place.
+func (s *Session) RelocateTo(dst string) error {
+	srcLib := s.Library()
+	if srcLib == nil {
+		err := fmt.Errorf("请先打开存储再更改位置。")
+		s.Error.Set(err.Error())
+		return err
+	}
+	src := srcLib.Root()
+	s.Notice.Set("正在更改存储位置…")
+	s.CloseInspector()
+	if err := s.Close(); err != nil {
+		s.Error.Set(err.Error())
+		_ = s.OpenAt(src)
+		return err
+	}
+	s.HasLibrary.Set(false)
+
+	if err := library.Relocate(src, dst); err != nil {
+		if reopenErr := s.OpenAt(src); reopenErr != nil {
+			s.markStorageUnavailable(src, storageReconnectNotice)
+		}
+		s.Error.Set(err.Error())
+		s.Notice.Set("")
+		return err
+	}
+
+	abs, err := filepath.Abs(dst)
+	if err != nil {
+		abs = dst
+	}
+	if s.store != nil {
+		if err := s.store.RememberLibrary(abs); err != nil {
+			_ = s.OpenAt(src)
+			fail := fmt.Errorf("存储已复制到新位置，但无法保存偏好，已回到原位置")
+			s.Error.Set(fail.Error())
+			s.Notice.Set("")
+			return fail
+		}
+	}
+	if err := s.OpenAt(abs); err != nil {
+		_ = s.OpenAt(src)
+		s.Error.Set("无法打开新的存储位置，已回到原位置。")
+		s.Notice.Set("")
+		return err
+	}
+	s.Notice.Set("已更改存储位置。原来的文件夹仍保留在磁盘上。")
+	s.Error.Set("")
+	return nil
 }
 
 // CreateAt initializes an empty library and switches to it.
@@ -536,9 +716,10 @@ func (s *Session) swap(next *library.Library) error {
 	if prev != nil {
 		_ = prev.Close()
 	}
-	s.LibraryName.Set(next.Name())
+	s.LibraryName.Set("Pinbox")
 	s.LibraryPath.Set(next.Root())
 	s.HasLibrary.Set(true)
+	s.StorageUnavailable.Set(false)
 	s.Error.Set("")
 	s.Notice.Set("")
 	if err := s.refreshView(); err != nil {
@@ -547,7 +728,7 @@ func (s *Session) swap(next *library.Library) error {
 	}
 	if store != nil {
 		if err := store.RememberLibrary(next.Root()); err != nil {
-			s.Notice.Set("资料库已打开，但无法保存最近路径。")
+			s.Notice.Set("存储已打开，但无法保存位置。")
 		}
 	}
 	s.closeEditors()
@@ -601,6 +782,10 @@ func (s *Session) refreshView() error {
 		if err != nil {
 			return err
 		}
+	}
+	counts, err = mergeOpenKindFacets(lib, filter, counts)
+	if err != nil {
+		return err
 	}
 	assets, err := lib.FilterAssets(filter)
 	if err != nil {
@@ -667,9 +852,56 @@ func kindTitle(k library.Kind) string {
 		return "视频"
 	case library.KindText:
 		return "文本"
+	case "audio":
+		return "音频"
+	case "file":
+		return "文件"
 	default:
 		return string(k)
 	}
+}
+
+func mergeOpenKindFacets(lib *library.Library, filter library.Filter, counts library.FacetCounts) (library.FacetCounts, error) {
+	all, err := lib.ListAssets()
+	if err != nil {
+		return counts, err
+	}
+	known := map[string]bool{"": true}
+	for _, item := range counts.Kinds {
+		known[item.Value] = true
+	}
+	extra := make([]string, 0)
+	for _, asset := range all {
+		kind := strings.TrimSpace(string(asset.Kind))
+		if kind == "" || known[kind] {
+			continue
+		}
+		known[kind] = true
+		extra = append(extra, kind)
+	}
+	if len(extra) == 0 {
+		return counts, nil
+	}
+	sort.Strings(extra)
+	scope := library.Filter{Query: filter.Query, Tags: append([]string{}, filter.Tags...)}
+	matched, err := lib.FilterAssets(scope)
+	if err != nil {
+		return counts, err
+	}
+	for _, kind := range extra {
+		n := 0
+		for _, asset := range matched {
+			if string(asset.Kind) == kind {
+				n++
+			}
+		}
+		counts.Kinds = append(counts.Kinds, library.FacetCount{
+			Value: kind,
+			Label: kindTitle(library.Kind(kind)),
+			Count: n,
+		})
+	}
+	return counts, nil
 }
 
 const (
