@@ -37,6 +37,12 @@ func TestClickCardOpensAndSwitchesInspector(t *testing.T) {
 	if !tt.HasText("关闭检视器") || !tt.HasText("界面截图") || !tt.HasText("files/") {
 		t.Fatalf("inspector missing image details, texts=%q", tt.Texts())
 	}
+	if tt.HasExactText("空间") || tt.HasExactText("未分空间") || tt.HasExactText("集合") {
+		t.Fatalf("inspector still shows collection labels, texts=%q", tt.Texts())
+	}
+	if !tt.HasExactText("标签") {
+		t.Fatalf("inspector tags missing, texts=%q", tt.Texts())
+	}
 
 	if err := tt.Click("card:图标背景修改提示词"); err != nil {
 		t.Fatal(err)

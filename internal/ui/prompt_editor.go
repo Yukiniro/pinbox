@@ -52,7 +52,6 @@ func promptDialogs(sess *Session) {
 		myui.ScrollView().Style(s.MaxHeight(520), s.Gap(8)).Children(func() {
 			myui.TextInput(sess.PromptTitle).Placeholder("标题").Label("提示词标题").Style(s.Width(s.Fill))
 			myui.TextArea(sess.PromptBody).Placeholder("正文").Label("提示词正文").Style(s.Width(s.Fill), s.MinHeight(120))
-			myui.TextInput(sess.PromptSpace).Placeholder("可选空间").Label("提示词空间").Style(s.Width(s.Fill))
 			myui.TextInput(sess.PromptTags).Placeholder("多个标签用逗号分隔").Label("提示词标签").Style(s.Width(s.Fill))
 
 			myui.Show(func() bool { return len(library.ParseVariables(sess.PromptBody.Get())) > 0 }, func() {

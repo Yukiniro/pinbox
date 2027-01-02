@@ -7,23 +7,6 @@ import (
 	"github.com/Yukiniro/pinbox/internal/library"
 )
 
-const (
-	collectionSpace = "space"
-	collectionTag   = "tag"
-)
-
-// collectionFacet is one row in the flat 集合 list. Spaces come first,
-// then tags, so a space and a tag that share a name stay distinct.
-type collectionFacet struct {
-	Source string
-	library.FacetCount
-}
-
-var (
-	spaceIcon = myui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`))
-	tagIcon   = myui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>`))
-)
-
 const compactWindowHeight = 820
 
 func sidebar(sess *Session, windowHeight func() float32) {
@@ -91,7 +74,7 @@ func sidebar(sess *Session, windowHeight func() float32) {
 						})
 					})
 
-					collectionSection(sess, compact)
+					tagSection(sess, compact)
 				})
 		})
 
@@ -119,68 +102,19 @@ func navSection(title string, compact func() bool) {
 	)
 }
 
-func collectionSection(sess *Session, compact func() bool) {
-	myui.Show(func() bool { return len(visibleCollectionFacets(sess)) > 0 }, func() {
-		myui.Row().
-			Label("集合").
-			OnClick(func() { sess.CollectionsOpen.Set(!sess.CollectionsOpen.Peek()) }).
-			Style(
-				s.Width(s.Fill),
-				s.Height(24),
-				s.Padding(func() s.Edges {
-					if compact() {
-						return s.Pad(4, 4, 0, 4)
-					}
-					return s.Pad(8, 4, 0, 4)
-				}),
-				s.Gap(6),
-				s.Align(s.Center),
-				s.NoShrink(true),
-				s.Cursor(s.CursorPointer),
-				s.SnapAlign(s.Start),
-				s.Radius(8),
-			).
-			Style(navChrome(nil)...).
-			Children(func() {
-				myui.Text("集合").Style(
-					s.Grow(1),
-					s.FontSize(11),
-					s.FontWeight(s.Medium),
-					s.TextColor(s.Palette.TextMuted),
-				)
-				myui.Text(func() string {
-					if sess.CollectionsOpen.Get() {
-						return "▾"
-					}
-					return "▸"
-				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+func tagSection(sess *Session, compact func() bool) {
+	myui.Show(func() bool { return len(visibleTagFacets(sess)) > 0 }, func() {
+		navSection("标签", compact)
+		myui.For(func() []string { return visibleTagValues(sess) }, tagNavKey, func(value string) {
+			myui.Column().Style(append([]s.Attr{s.Width(s.Fill), s.NoShrink(true)}, listMotion()...)...).Children(func() {
+				tagNavItem(value, sess, compact)
 			})
-		myui.Show(func() bool { return sess.CollectionsOpen.Get() }, func() {
-			myui.Column().
-				Label("集合列表").
-				Style(append([]s.Attr{
-					s.Width(s.Fill),
-					s.Overflow(s.Clip),
-					s.Gap(func() float32 {
-						if compact() {
-							return 0
-						}
-						return 2
-					}),
-				}, collectionMotion()...)...).
-				Children(func() {
-					myui.For(func() []string { return visibleCollectionKeys(sess) }, collectionNavKey, func(key string) {
-						myui.Column().Style(append([]s.Attr{s.Width(s.Fill), s.NoShrink(true)}, listMotion()...)...).Children(func() {
-							collectionNavByKey(key, sess, compact)
-						})
-					})
-				})
 		})
 	})
 }
 
 func navItem(label string, count func() int, selected func() bool, onClick func(), compact func() bool) {
-	navRow(label, label, nil, count, selected, onClick, compact)
+	navRow(label, count, selected, onClick, compact)
 }
 
 func kindNavItem(value string, sess *Session, compact func() bool) {
@@ -190,27 +124,13 @@ func kindNavItem(value string, sess *Session, compact func() bool) {
 	}, compact)
 }
 
-func collectionNavByKey(key string, sess *Session, compact func() bool) {
-	item, ok := collectionFacetByKey(sess, key)
-	if !ok {
-		return
-	}
-	collectionNavItem(item, sess, compact)
+func tagNavItem(value string, sess *Session, compact func() bool) {
+	navItem(value, func() int { return tagFacetCount(sess, value) }, func() bool { return sess.Tag.Get() == value }, func() {
+		sess.SelectTag(value)
+	}, compact)
 }
 
-func collectionNavItem(item collectionFacet, sess *Session, compact func() bool) {
-	icon := spaceIcon
-	selected := func() bool { return sess.Space.Get() == item.Value }
-	onClick := func() { sess.SelectSpace(item.Value) }
-	if item.Source == collectionTag {
-		icon = tagIcon
-		selected = func() bool { return sess.Tag.Get() == item.Value }
-		onClick = func() { sess.SelectTag(item.Value) }
-	}
-	navRow(collectionLabel(item), item.Label, icon, func() int { return collectionFacetCount(sess, item) }, selected, onClick, compact)
-}
-
-func navRow(label, title string, icon *myui.SVG, count func() int, selected func() bool, onClick func(), compact func() bool) {
+func navRow(label string, count func() int, selected func() bool, onClick func(), compact func() bool) {
 	myui.Row().
 		Label(label).
 		OnClick(onClick).
@@ -232,15 +152,7 @@ func navRow(label, title string, icon *myui.SVG, count func() int, selected func
 		).
 		Style(navChrome(selected)...).
 		Children(func() {
-			if icon != nil {
-				myui.Icon(icon).Style(
-					s.Width(12),
-					s.Height(12),
-					s.TextColor(s.Palette.TextMuted),
-					s.NoShrink(true),
-				)
-			}
-			myui.Text(title).Style(s.Grow(1), s.MaxLines(1), s.FontSize(func() float32 {
+			myui.Text(label).Style(s.Grow(1), s.MaxLines(1), s.FontSize(func() float32 {
 				if compact() {
 					return 12
 				}
@@ -266,7 +178,7 @@ func kindNavKey(value string) string {
 	return "全部"
 }
 
-func collectionNavKey(key string) string { return key }
+func tagNavKey(value string) string { return value }
 
 func kindNavLabel(value string) string {
 	if value == "" {
@@ -284,11 +196,11 @@ func visibleKindValues(sess *Session) []string {
 	return out
 }
 
-func visibleCollectionKeys(sess *Session) []string {
-	items := visibleCollectionFacets(sess)
+func visibleTagValues(sess *Session) []string {
+	items := visibleTagFacets(sess)
 	out := make([]string, 0, len(items))
 	for _, item := range items {
-		out = append(out, collectionKey(item))
+		out = append(out, item.Value)
 	}
 	return out
 }
@@ -302,39 +214,17 @@ func kindFacetCount(sess *Session, value string) int {
 	return 0
 }
 
-func collectionFacetCount(sess *Session, want collectionFacet) int {
-	facets := sess.Facets.Get()
-	list := facets.Spaces
-	if want.Source == collectionTag {
-		list = facets.Tags
-	}
-	for _, item := range list {
-		if item.Value == want.Value {
+func tagFacetCount(sess *Session, value string) int {
+	for _, item := range sess.Facets.Get().Tags {
+		if item.Value == value {
 			return item.Count
 		}
 	}
 	return 0
 }
 
-func collectionFacetByKey(sess *Session, key string) (collectionFacet, bool) {
-	for _, item := range visibleCollectionFacets(sess) {
-		if collectionKey(item) == key {
-			return item, true
-		}
-	}
-	return collectionFacet{}, false
-}
-
-func collectionKey(item collectionFacet) string {
-	return item.Source + ":" + item.Value
-}
-
-func collectionLabel(item collectionFacet) string {
-	return item.Source + ":" + item.Label
-}
-
 // visibleKindFacets hides unselected types that would return no assets.
-// 「全部」stays while the current search and collection still match
+// 「全部」stays while the current search and tag still match
 // something, and a selected type stays even at count 0 so it can be cleared.
 func visibleKindFacets(sess *Session) []library.FacetCount {
 	selected := sess.Kind.Get()
@@ -354,21 +244,14 @@ func visibleKindFacets(sess *Session) []library.FacetCount {
 	return out
 }
 
-// visibleCollectionFacets keeps spaces first, then tags, and hides
-// unselected rows whose current count is 0.
-func visibleCollectionFacets(sess *Session) []collectionFacet {
-	facets := sess.Facets.Get()
-	space := sess.Space.Get()
-	tag := sess.Tag.Get()
-	out := make([]collectionFacet, 0, len(facets.Spaces)+len(facets.Tags))
-	for _, item := range facets.Spaces {
-		if item.Count > 0 || item.Value == space {
-			out = append(out, collectionFacet{Source: collectionSpace, FacetCount: item})
-		}
-	}
-	for _, item := range facets.Tags {
-		if item.Count > 0 || item.Value == tag {
-			out = append(out, collectionFacet{Source: collectionTag, FacetCount: item})
+// visibleTagFacets lists real tags whose current count is greater than 0.
+// Zero-count tags never render, including a previously selected tag.
+func visibleTagFacets(sess *Session) []library.FacetCount {
+	tags := sess.Facets.Get().Tags
+	out := make([]library.FacetCount, 0, len(tags))
+	for _, item := range tags {
+		if item.Count > 0 {
+			out = append(out, item)
 		}
 	}
 	return out

@@ -16,7 +16,7 @@ func searchBar(sess *Session) {
 		myui.Column().Style(s.Width(s.Fill), s.Gap(8), s.NoShrink(true)).Children(func() {
 			field := myui.SearchField(sess.Query)
 			field.Label("搜索资产")
-			field.Placeholder("搜索标题、正文、空间或标签")
+			field.Placeholder("搜索标题、正文或标签")
 			field.Style(s.Width(s.Fill))
 			field.OnChange(func() { sess.ApplyLiveQuery(sess.Query.Peek()) })
 			rememberSearchField(sess, field)

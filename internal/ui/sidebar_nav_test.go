@@ -10,7 +10,7 @@ import (
 	"github.com/Yukiniro/pinbox/internal/library"
 )
 
-func TestSidebarNavShowsOnlyTypesAndCollections(t *testing.T) {
+func TestSidebarNavShowsOnlyTypesAndTags(t *testing.T) {
 	root := seedNavLibrary(t)
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
@@ -19,25 +19,34 @@ func TestSidebarNavShowsOnlyTypesAndCollections(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if !tt.HasExactText("类型") || !tt.HasExactText("集合") {
+	if !tt.HasExactText("类型") || !tt.HasExactText("标签") {
 		t.Fatalf("simplified nav missing, texts=%q", tt.Texts())
 	}
-	for _, gone := range []string{"导入后显示空间", "导入后显示标签", "导入后显示颜色", "#112233", "#445566", "#AABBCC"} {
-		if tt.HasText(gone) {
+	for _, gone := range []string{"集合", "空间", "导入后显示空间", "导入后显示标签", "导入后显示颜色", "#112233", "#445566", "#AABBCC"} {
+		if tt.HasExactText(gone) {
 			t.Fatalf("sidebar still shows %q, texts=%q", gone, tt.Texts())
 		}
 	}
 	if tt.HasExactText("颜色") {
 		t.Fatalf("color section still visible, texts=%q", tt.Texts())
 	}
-	if _, ok := tt.Find("space:官网"); !ok {
-		t.Fatalf("space collection missing, texts=%q", tt.Texts())
+	if _, ok := tt.Find("space:官网"); ok {
+		t.Fatalf("space collection still listed, texts=%q", tt.Texts())
 	}
-	if _, ok := tt.Find("tag:官网"); !ok {
-		t.Fatalf("tag collection missing, texts=%q", tt.Texts())
+	if _, ok := tt.Find("官网"); !ok {
+		t.Fatalf("tag 官网 missing, texts=%q", tt.Texts())
+	}
+	if _, ok := tt.Find("截图"); !ok {
+		t.Fatalf("tag 截图 missing, texts=%q", tt.Texts())
 	}
 	if !tt.HasExactText("全部") || !tt.HasExactText("图片") || !tt.HasExactText("文本") {
 		t.Fatalf("type rows missing, texts=%q", tt.Texts())
+	}
+	if !tt.HasExactText("导航库") {
+		t.Fatalf("library name missing, texts=%q", tt.Texts())
+	}
+	if _, ok := tt.Find("设置"); !ok {
+		t.Fatalf("settings gear missing, texts=%q", tt.Texts())
 	}
 }
 
@@ -50,33 +59,43 @@ func TestSidebarHidesUnselectedZeroCountRows(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if err := tt.Click("space:官网"); err != nil {
+	if err := tt.Click("文本"); err != nil {
 		t.Fatal(err)
 	}
-	if sess.Space.Peek() != "官网" {
-		t.Fatalf("space = %q", sess.Space.Peek())
+	if _, ok := tt.Find("官网"); ok {
+		t.Fatalf("zero-count tag 官网 still visible after type filter, texts=%q", tt.Texts())
+	}
+	if _, ok := tt.Find("分镜"); !ok {
+		t.Fatalf("available tag 分镜 missing after type filter, texts=%q", tt.Texts())
+	}
+	if err := tt.Click("清除筛选"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tt.Click("官网"); err != nil {
+		t.Fatal(err)
+	}
+	if sess.Tag.Peek() != "官网" {
+		t.Fatalf("tag = %q", sess.Tag.Peek())
 	}
 	if len(sess.Assets.Get()) != 2 {
-		t.Fatalf("space 官网 assets = %#v", sess.Assets.Get())
+		t.Fatalf("tag 官网 assets = %#v", sess.Assets.Get())
 	}
 	if _, ok := tt.Find("文本"); ok {
 		t.Fatalf("zero-count type 文本 still visible, texts=%q", tt.Texts())
 	}
-	if _, ok := tt.Find("设计资产"); ok {
-		t.Fatalf("zero-count type 设计资产 still visible, texts=%q", tt.Texts())
-	}
-	if _, ok := tt.Find("tag:分镜"); ok {
-		t.Fatalf("zero-count tag 分镜 still visible, texts=%q", tt.Texts())
+	if _, ok := tt.Find("视频"); ok {
+		t.Fatalf("zero-count type 视频 still visible, texts=%q", tt.Texts())
 	}
 	if _, ok := tt.Find("图片"); !ok || !tt.HasExactText("全部") {
-		t.Fatalf("available types missing after space filter, texts=%q", tt.Texts())
+		t.Fatalf("available types missing after tag filter, texts=%q", tt.Texts())
 	}
 
 	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
 	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否官网首页" {
-		t.Fatalf("space+type = %#v", sess.Assets.Get())
+		t.Fatalf("tag+type = %#v", sess.Assets.Get())
 	}
 
 	if err := tt.Focus("搜索资产"); err != nil {
@@ -87,14 +106,20 @@ func TestSidebarHidesUnselectedZeroCountRows(t *testing.T) {
 		t.Fatalf("selected zero-count type should stay, texts=%q", tt.Texts())
 	}
 	if tt.HasExactText("全部") {
-		t.Fatalf("全部 should hide when search+collection match nothing and a type is selected, texts=%q", tt.Texts())
+		t.Fatalf("全部 should hide when search+tag match nothing and a type is selected, texts=%q", tt.Texts())
+	}
+	if _, ok := tt.Find("官网"); ok {
+		t.Fatalf("zero-count tag 官网 still visible, texts=%q", tt.Texts())
+	}
+	if sess.Tag.Peek() != "" {
+		t.Fatalf("zero-count tag filter should clear, tag=%q", sess.Tag.Peek())
 	}
 	if !tt.HasText("没有匹配的资产") {
 		t.Fatalf("missing no-match copy, texts=%q", tt.Texts())
 	}
 }
 
-func TestSidebarSameNamedSpaceAndTagStayDistinct(t *testing.T) {
+func TestSidebarClickTagFiltersAndClears(t *testing.T) {
 	root := seedNavLibrary(t)
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
@@ -103,37 +128,30 @@ func TestSidebarSameNamedSpaceAndTagStayDistinct(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if err := tt.Click("space:官网"); err != nil {
+	if err := tt.Click("官网"); err != nil {
 		t.Fatal(err)
 	}
-	if sess.Space.Peek() != "官网" || sess.Tag.Peek() != "" {
-		t.Fatalf("space click selected space=%q tag=%q", sess.Space.Peek(), sess.Tag.Peek())
-	}
-	if len(sess.Assets.Get()) != 2 {
-		t.Fatalf("space 官网 should keep 2 assets, got %#v", sess.Assets.Get())
-	}
-
-	if err := tt.Click("tag:官网"); err != nil {
-		t.Fatal(err)
-	}
-	if sess.Space.Peek() != "官网" || sess.Tag.Peek() != "官网" {
-		t.Fatalf("combined collection space=%q tag=%q", sess.Space.Peek(), sess.Tag.Peek())
-	}
-	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否官网首页" {
-		t.Fatalf("space 官网 + tag 官网 = %#v", sess.Assets.Get())
-	}
-
-	if err := tt.Click("清除筛选"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("tag:官网"); err != nil {
-		t.Fatal(err)
-	}
-	if sess.Tag.Peek() != "官网" || sess.Space.Peek() != "" {
-		t.Fatalf("tag click selected space=%q tag=%q", sess.Space.Peek(), sess.Tag.Peek())
+	if sess.Tag.Peek() != "官网" {
+		t.Fatalf("tag click selected tag=%q", sess.Tag.Peek())
 	}
 	if len(sess.Assets.Get()) != 2 {
 		t.Fatalf("tag 官网 assets = %#v", sess.Assets.Get())
+	}
+	if tt.HasText("中文宣传片") || tt.HasText("分镜说明") {
+		t.Fatalf("tag filter kept unmatched assets, texts=%q", tt.Texts())
+	}
+
+	if err := tt.Click("官网"); err != nil {
+		t.Fatal(err)
+	}
+	if sess.Tag.Peek() != "" {
+		t.Fatalf("second tag click did not clear filter, tag=%q", sess.Tag.Peek())
+	}
+	if len(sess.Assets.Get()) != sess.LibraryCount.Peek() {
+		t.Fatalf("cleared tag assets=%d library=%d", len(sess.Assets.Get()), sess.LibraryCount.Peek())
+	}
+	if !tt.HasText("中文宣传片") || !tt.HasText("分镜说明") {
+		t.Fatalf("cleared tag filter did not restore library, texts=%q", tt.Texts())
 	}
 }
 
@@ -146,7 +164,7 @@ func TestSidebarClearsStaleTagAfterInspectorRemoval(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1280, 900)
 	t.Cleanup(tt.Close)
 
-	if err := tt.Click("tag:分镜"); err != nil {
+	if err := tt.Click("分镜"); err != nil {
 		t.Fatal(err)
 	}
 	if sess.Tag.Peek() != "分镜" || len(sess.Assets.Get()) != 1 {
@@ -162,7 +180,7 @@ func TestSidebarClearsStaleTagAfterInspectorRemoval(t *testing.T) {
 	if sess.Tag.Peek() != "" {
 		t.Fatalf("stale tag filter still active: %q", sess.Tag.Peek())
 	}
-	if _, ok := tt.Find("tag:分镜"); ok {
+	if _, ok := tt.Find("分镜"); ok {
 		t.Fatalf("removed tag still listed, texts=%q", tt.Texts())
 	}
 	if len(sess.Assets.Get()) != sess.LibraryCount.Peek() {
@@ -170,7 +188,7 @@ func TestSidebarClearsStaleTagAfterInspectorRemoval(t *testing.T) {
 	}
 }
 
-func TestEmptyLibraryHidesCollectionsAndPlaceholders(t *testing.T) {
+func TestEmptyLibraryHidesTagsAndPlaceholders(t *testing.T) {
 	root := createEmptyLibrary(t, "空导航库")
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
@@ -182,16 +200,33 @@ func TestEmptyLibraryHidesCollectionsAndPlaceholders(t *testing.T) {
 	if sess.LibraryCount.Peek() != 0 {
 		t.Fatalf("empty library count = %d", sess.LibraryCount.Peek())
 	}
-	if tt.HasExactText("集合") {
-		t.Fatalf("empty library still shows 集合, texts=%q", tt.Texts())
+	if tt.HasExactText("集合") || tt.HasExactText("标签") || tt.HasExactText("空间") {
+		t.Fatalf("empty library still shows extra nav, texts=%q", tt.Texts())
 	}
 	for _, fake := range []string{"导入后显示空间", "导入后显示标签", "导入后显示颜色", "日落", "森林"} {
 		if tt.HasText(fake) {
 			t.Fatalf("empty library showed %q, texts=%q", fake, tt.Texts())
 		}
 	}
-	if !tt.HasExactText("全部") {
-		t.Fatalf("empty library should keep 全部, texts=%q", tt.Texts())
+	if !tt.HasExactText("类型") || !tt.HasExactText("全部") {
+		t.Fatalf("empty library should keep 类型 and 全部, texts=%q", tt.Texts())
+	}
+}
+
+func TestLibraryWithoutTagsHidesTagHeading(t *testing.T) {
+	root := seedLibrary(t, "无标签库", "只有类型的资产")
+	sess, _ := newTestSession(t, nil)
+	if err := sess.OpenAt(root); err != nil {
+		t.Fatal(err)
+	}
+	tt := myui.NewTester(View(sess), 1100, 780)
+	t.Cleanup(tt.Close)
+
+	if !tt.HasExactText("类型") {
+		t.Fatalf("type heading missing, texts=%q", tt.Texts())
+	}
+	if tt.HasExactText("标签") || tt.HasExactText("集合") || tt.HasExactText("空间") {
+		t.Fatalf("untagged library still shows extra nav, texts=%q", tt.Texts())
 	}
 }
 
@@ -208,7 +243,7 @@ func TestSwitchLibraryClearsNavFilters(t *testing.T) {
 	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("space:官网"); err != nil {
+	if err := tt.Click("官网"); err != nil {
 		t.Fatal(err)
 	}
 	if !sess.HasFilter.Peek() {
@@ -219,16 +254,38 @@ func TestSwitchLibraryClearsNavFilters(t *testing.T) {
 	if picker.Paths != nil && len(picker.Paths) != 0 {
 		t.Fatalf("picker leftover = %v", picker.Paths)
 	}
-	if sess.HasFilter.Peek() || sess.Kind.Peek() != "" || sess.Space.Peek() != "" || sess.Tag.Peek() != "" || sess.Query.Peek() != "" {
-		t.Fatalf("filters survived library switch: kind=%q space=%q tag=%q query=%q", sess.Kind.Peek(), sess.Space.Peek(), sess.Tag.Peek(), sess.Query.Peek())
+	if sess.HasFilter.Peek() || sess.Kind.Peek() != "" || sess.Tag.Peek() != "" || sess.Query.Peek() != "" {
+		t.Fatalf("filters survived library switch: kind=%q tag=%q query=%q", sess.Kind.Peek(), sess.Tag.Peek(), sess.Query.Peek())
 	}
 	if !tt.HasText("另一条资产") {
 		t.Fatalf("switched library assets missing, texts=%q", tt.Texts())
 	}
 }
 
-func TestCollectionsSectionCollapses(t *testing.T) {
+func TestOpenLibraryWithSpacesKeepsTagsOnlySidebar(t *testing.T) {
 	root := seedNavLibrary(t)
+	lib, err := library.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets, err := lib.ListAssets()
+	if err != nil {
+		_ = lib.Close()
+		t.Fatal(err)
+	}
+	spaced := 0
+	for _, a := range assets {
+		if a.SpaceName != "" {
+			spaced++
+		}
+	}
+	if err := lib.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if spaced == 0 {
+		t.Fatal("seed library lost space metadata")
+	}
+
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
 		t.Fatal(err)
@@ -236,23 +293,22 @@ func TestCollectionsSectionCollapses(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if !sess.CollectionsOpen.Peek() {
-		t.Fatal("collections should start expanded")
+	if !tt.HasExactText("类型") || !tt.HasExactText("标签") {
+		t.Fatalf("legacy library nav missing, texts=%q", tt.Texts())
 	}
-	if err := tt.Click("集合"); err != nil {
+	if tt.HasExactText("集合") || tt.HasExactText("空间") || tt.HasExactText("颜色") {
+		t.Fatalf("legacy library still shows collection chrome, texts=%q", tt.Texts())
+	}
+
+	if err := tt.Click("card:晒否官网首页"); err != nil {
 		t.Fatal(err)
 	}
-	if sess.CollectionsOpen.Peek() {
-		t.Fatal("collections did not collapse")
+	settleMotion(tt)
+	if tt.HasExactText("空间") || tt.HasExactText("未分空间") || tt.HasExactText("集合") {
+		t.Fatalf("inspector still shows space labels, texts=%q", tt.Texts())
 	}
-	if _, ok := tt.Find("space:官网"); ok {
-		t.Fatalf("collapsed collections still show rows, texts=%q", tt.Texts())
-	}
-	if err := tt.Click("集合"); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := tt.Find("space:官网"); !ok {
-		t.Fatalf("expanded collections missing rows, texts=%q", tt.Texts())
+	if !tt.HasExactText("标签") {
+		t.Fatalf("inspector tags missing, texts=%q", tt.Texts())
 	}
 }
 
@@ -276,7 +332,7 @@ func TestSidebarNavScreenshots(t *testing.T) {
 	if err := filtered.OpenAt(root); err != nil {
 		t.Fatal(err)
 	}
-	filtered.SelectSpace("官网")
+	filtered.SelectTag("官网")
 	saveShotSize(t, View(filtered), filepath.Join(dir, "sidebar-nav-filtered-light.png"), false, 1200, 780)
 }
 

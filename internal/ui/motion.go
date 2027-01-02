@@ -22,7 +22,7 @@ const (
 )
 
 var (
-	// PanelEase is the inspector and collection curve: 200ms EaseOut.
+	// PanelEase is the inspector curve: 200ms EaseOut.
 	PanelEase = myui.Animation{Duration: MotionPanel, Ease: myui.EaseOut}
 	// DialogEase is the overlay curve: 180ms EaseOut.
 	DialogEase = myui.Animation{Duration: MotionDialog, Ease: myui.EaseOut}
@@ -57,12 +57,6 @@ var (
 	cardTransition = &myui.Transition{
 		Animation: ListEase,
 		Opacity:   true,
-		Position:  true,
-	}
-	collectionTransition = &myui.Transition{
-		Animation: PanelEase,
-		Opacity:   true,
-		Height:    true,
 		Position:  true,
 	}
 )
@@ -129,13 +123,5 @@ func cardMotion() []s.Attr {
 		myui.Animate(cardTransition),
 		s.Enter(s.Opacity(0)),
 		s.Exit(s.Opacity(0)),
-	}
-}
-
-func collectionMotion() []s.Attr {
-	return []s.Attr{
-		myui.Animate(collectionTransition),
-		s.Enter(s.Collapse(true), s.Opacity(0)),
-		s.Exit(s.Collapse(true), s.Opacity(0)),
 	}
 }

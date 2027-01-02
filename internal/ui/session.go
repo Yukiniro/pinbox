@@ -18,22 +18,20 @@ type Session struct {
 	picker FolderPicker
 	lib    *library.Library
 
-	LibraryName     *myui.Signal[string]
-	LibraryPath     *myui.Signal[string]
-	Notice          *myui.Signal[string]
-	Error           *myui.Signal[string]
-	HasLibrary      *myui.Signal[bool]
-	Assets          *myui.Signal[[]library.Asset]
-	LibraryCount    *myui.Signal[int]
-	Query           *myui.Signal[string]
-	Kind            *myui.Signal[string]
-	Space           *myui.Signal[string]
-	Tag             *myui.Signal[string]
-	CollectionsOpen *myui.Signal[bool]
-	Facets          *myui.Signal[library.FacetCounts]
-	Summary         *myui.Signal[string]
-	HasFilter       *myui.Signal[bool]
-	Theme           *myui.Signal[string]
+	LibraryName  *myui.Signal[string]
+	LibraryPath  *myui.Signal[string]
+	Notice       *myui.Signal[string]
+	Error        *myui.Signal[string]
+	HasLibrary   *myui.Signal[bool]
+	Assets       *myui.Signal[[]library.Asset]
+	LibraryCount *myui.Signal[int]
+	Query        *myui.Signal[string]
+	Kind         *myui.Signal[string]
+	Tag          *myui.Signal[string]
+	Facets       *myui.Signal[library.FacetCounts]
+	Summary      *myui.Signal[string]
+	HasFilter    *myui.Signal[bool]
+	Theme        *myui.Signal[string]
 
 	filePicker FilePicker
 
@@ -44,17 +42,14 @@ type Session struct {
 	DropHint       *myui.Signal[bool]
 	PendingFiles   *myui.Signal[[]string]
 	ImportKind     *myui.Signal[string]
-	ImportSpace    *myui.Signal[string]
 	ImportTags     *myui.Signal[string]
 	TextTitle      *myui.Signal[string]
 	TextBody       *myui.Signal[string]
 	TextSource     *myui.Signal[string]
-	TextSpace      *myui.Signal[string]
 	TextTags       *myui.Signal[string]
 	PromptID       *myui.Signal[string]
 	PromptTitle    *myui.Signal[string]
 	PromptBody     *myui.Signal[string]
-	PromptSpace    *myui.Signal[string]
 	PromptTags     *myui.Signal[string]
 	PromptSaved    *myui.Signal[bool]
 	PromptItems    *myui.Signal[[]library.Prompt]
@@ -89,9 +84,7 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		LibraryCount:      myui.NewSignal(0),
 		Query:             myui.NewSignal(""),
 		Kind:              myui.NewSignal(""),
-		Space:             myui.NewSignal(""),
 		Tag:               myui.NewSignal(""),
-		CollectionsOpen:   myui.NewSignal(true),
 		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
 		Summary:           myui.NewSignal("全部资产 · 0 条"),
 		HasFilter:         myui.NewSignal(false),
@@ -103,17 +96,14 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		DropHint:          myui.NewSignal(false),
 		PendingFiles:      myui.NewSignalFunc([]string{}, nil),
 		ImportKind:        myui.NewSignal(importKindAuto),
-		ImportSpace:       myui.NewSignal(""),
 		ImportTags:        myui.NewSignal(""),
 		TextTitle:         myui.NewSignal(""),
 		TextBody:          myui.NewSignal(""),
 		TextSource:        myui.NewSignal(""),
-		TextSpace:         myui.NewSignal(""),
 		TextTags:          myui.NewSignal(""),
 		PromptID:          myui.NewSignal(""),
 		PromptTitle:       myui.NewSignal(""),
 		PromptBody:        myui.NewSignal(""),
-		PromptSpace:       myui.NewSignal(""),
 		PromptTags:        myui.NewSignal(""),
 		PromptSaved:       myui.NewSignal(false),
 		PromptItems:       myui.NewSignalFunc([]library.Prompt{}, nil),
@@ -244,16 +234,6 @@ func (s *Session) SelectKind(kind string) {
 	_ = s.refreshView()
 }
 
-// SelectSpace toggles one space. Clicking the active space clears it.
-func (s *Session) SelectSpace(name string) {
-	if s.Space.Peek() == name {
-		s.Space.Set("")
-	} else {
-		s.Space.Set(name)
-	}
-	_ = s.refreshView()
-}
-
 // SelectTag toggles one tag. Clicking the active tag clears it.
 func (s *Session) SelectTag(name string) {
 	if s.Tag.Peek() == name {
@@ -268,7 +248,6 @@ func (s *Session) SelectTag(name string) {
 func (s *Session) ClearFilters() {
 	s.Query.Set("")
 	s.Kind.Set("")
-	s.Space.Set("")
 	s.Tag.Set("")
 	_ = s.refreshView()
 }
@@ -583,14 +562,12 @@ func (s *Session) refreshLibrary(lib *library.Library) error {
 func (s *Session) resetFilters() {
 	s.Query.Set("")
 	s.Kind.Set("")
-	s.Space.Set("")
 	s.Tag.Set("")
 }
 
 func (s *Session) currentFilter() library.Filter {
 	f := library.Filter{
 		Query: strings.TrimSpace(s.Query.Peek()),
-		Space: s.Space.Peek(),
 	}
 	if kind := s.Kind.Peek(); kind != "" {
 		f.Kinds = []library.Kind{library.Kind(kind)}
@@ -618,7 +595,7 @@ func (s *Session) refreshView() error {
 	if err != nil {
 		return err
 	}
-	if s.dropMissingCollections(counts) {
+	if s.dropMissingTags(counts) {
 		filter = s.currentFilter()
 		counts, err = lib.FacetCounts(filter)
 		if err != nil {
@@ -641,41 +618,37 @@ func (s *Session) refreshView() error {
 	return nil
 }
 
-func (s *Session) dropMissingCollections(counts library.FacetCounts) bool {
-	changed := false
-	if space := s.Space.Peek(); space != "" && !facetListed(counts.Spaces, space) {
-		s.Space.Set("")
-		changed = true
+func (s *Session) dropMissingTags(counts library.FacetCounts) bool {
+	tag := s.Tag.Peek()
+	if tag == "" {
+		return false
 	}
-	if tag := s.Tag.Peek(); tag != "" && !facetListed(counts.Tags, tag) {
-		s.Tag.Set("")
-		changed = true
+	if facetCountOf(counts.Tags, tag) > 0 {
+		return false
 	}
-	return changed
+	s.Tag.Set("")
+	return true
 }
 
-func facetListed(items []library.FacetCount, value string) bool {
+func facetCountOf(items []library.FacetCount, value string) int {
 	for _, item := range items {
 		if item.Value == value {
-			return true
+			return item.Count
 		}
 	}
-	return false
+	return 0
 }
 
 func filterActive(f library.Filter) bool {
-	return strings.TrimSpace(f.Query) != "" || len(f.Kinds) > 0 || f.Space != "" || len(f.Tags) > 0
+	return strings.TrimSpace(f.Query) != "" || len(f.Kinds) > 0 || len(f.Tags) > 0
 }
 
 func filterSummary(f library.Filter, n int) string {
-	parts := make([]string, 0, 5)
+	parts := make([]string, 0, 4)
 	if len(f.Kinds) == 1 {
 		parts = append(parts, kindTitle(f.Kinds[0]))
 	} else {
 		parts = append(parts, "全部资产")
-	}
-	if f.Space != "" {
-		parts = append(parts, f.Space)
 	}
 	if len(f.Tags) == 1 {
 		parts = append(parts, f.Tags[0])
@@ -767,9 +740,8 @@ func (s *Session) ConfirmImport() {
 		return
 	}
 	opt := library.ImportOptions{
-		Kind:      kindFromImportLabel(s.ImportKind.Peek()),
-		SpaceName: s.ImportSpace.Peek(),
-		Tags:      library.ParseTagList(s.ImportTags.Peek()),
+		Kind: kindFromImportLabel(s.ImportKind.Peek()),
+		Tags: library.ParseTagList(s.ImportTags.Peek()),
 	}
 	assets, errs := lib.ImportFiles(paths, opt)
 	_ = s.ReloadAssets()
@@ -803,7 +775,6 @@ func (s *Session) OpenTextDraft() {
 	s.TextTitle.Set("")
 	s.TextBody.Set("")
 	s.TextSource.Set("")
-	s.TextSpace.Set("")
 	s.TextTags.Set("")
 	s.TextOpen.Set(true)
 }
@@ -816,11 +787,10 @@ func (s *Session) SaveTextDraft() {
 		return
 	}
 	_, err := lib.CreateText(library.TextDraft{
-		Title:     s.TextTitle.Peek(),
-		Body:      s.TextBody.Peek(),
-		Source:    s.TextSource.Peek(),
-		SpaceName: s.TextSpace.Peek(),
-		Tags:      library.ParseTagList(s.TextTags.Peek()),
+		Title:  s.TextTitle.Peek(),
+		Body:   s.TextBody.Peek(),
+		Source: s.TextSource.Peek(),
+		Tags:   library.ParseTagList(s.TextTags.Peek()),
 	})
 	if err != nil {
 		s.Error.Set(err.Error())
@@ -871,7 +841,6 @@ func (s *Session) OpenPrompt(id string) {
 	s.PromptID.Set(p.ID)
 	s.PromptTitle.Set(p.Title)
 	s.PromptBody.Set(p.Body)
-	s.PromptSpace.Set(p.SpaceName)
 	s.PromptTags.Set(joinTagNames(p.Tags))
 	s.PromptSaved.Set(true)
 	s.PromptPickOpen.Set(false)
@@ -885,10 +854,16 @@ func (s *Session) SavePrompt() {
 		s.Error.Set("请先打开资料库再保存提示词。")
 		return
 	}
+	spaceName := ""
+	if id := s.PromptID.Peek(); id != "" {
+		if current, getErr := lib.GetAsset(id); getErr == nil {
+			spaceName = current.SpaceName
+		}
+	}
 	draft := library.PromptDraft{
 		Title:     s.PromptTitle.Peek(),
 		Body:      s.PromptBody.Peek(),
-		SpaceName: s.PromptSpace.Peek(),
+		SpaceName: spaceName,
 		Tags:      library.ParseTagList(s.PromptTags.Peek()),
 	}
 	var (
@@ -966,7 +941,6 @@ func (s *Session) beginImport(paths []string) {
 	}
 	s.PendingFiles.Set(clean)
 	s.ImportKind.Set(importKindAuto)
-	s.ImportSpace.Set("")
 	s.ImportTags.Set("")
 	s.Error.Set("")
 	s.ImportOpen.Set(true)
@@ -976,7 +950,6 @@ func (s *Session) resetPromptForm() {
 	s.PromptID.Set("")
 	s.PromptTitle.Set("")
 	s.PromptBody.Set("")
-	s.PromptSpace.Set("")
 	s.PromptTags.Set("")
 	s.PromptSaved.Set(false)
 	s.mu.Lock()
