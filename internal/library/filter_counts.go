@@ -13,9 +13,10 @@ type FacetCount struct {
 	Count int
 }
 
-// FacetCounts holds live type, space, tag and color counts for the
-// current query scope. Each facet ignores its own selection so the
-// remaining choices stay visible.
+// FacetCounts holds live type, space and tag counts for the current
+// query scope. Each facet ignores its own selection so the remaining
+// choices stay available; the sidebar hides unselected zero-count rows.
+// Colors stay on each asset for the inspector and are not a sidebar facet.
 type FacetCounts struct {
 	Kinds  []FacetCount
 	Spaces []FacetCount
