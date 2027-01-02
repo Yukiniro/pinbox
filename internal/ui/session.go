@@ -58,6 +58,16 @@ type Session struct {
 	PromptSaved    *myui.Signal[bool]
 	PromptItems    *myui.Signal[[]library.Prompt]
 	promptVars     map[string]*myui.Signal[string]
+
+	SelectedID        *myui.Signal[string]
+	InspectorAsset    *myui.Signal[library.Asset]
+	InspectorNotes    *myui.Signal[string]
+	InspectorTagDraft *myui.Signal[string]
+	InspectorHint     *myui.Signal[string]
+	InspectorVideoErr *myui.Signal[string]
+	inspectorVars     map[string]*myui.Signal[string]
+	videoPlayer       *myui.VideoPlayer
+	lastCopied        string
 }
 
 // NewSession wires config and folder picking. Call Restore before showing UI.
@@ -66,46 +76,53 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		picker = &NativePicker{}
 	}
 	return &Session{
-		store:          store,
-		picker:         picker,
-		filePicker:     &NativeFilePicker{},
-		LibraryName:    myui.NewSignal(""),
-		LibraryPath:    myui.NewSignal(""),
-		Notice:         myui.NewSignal(""),
-		Error:          myui.NewSignal(""),
-		HasLibrary:     myui.NewSignal(false),
-		Assets:         myui.NewSignalFunc([]library.Asset{}, nil),
-		LibraryCount:   myui.NewSignal(0),
-		Query:          myui.NewSignal(""),
-		Kind:           myui.NewSignal(""),
-		Space:          myui.NewSignal(""),
-		Tag:            myui.NewSignal(""),
-		Color:          myui.NewSignal(""),
-		Facets:         myui.NewSignalFunc(library.FacetCounts{}, nil),
-		Summary:        myui.NewSignal("全部资产 · 0 条"),
-		HasFilter:      myui.NewSignal(false),
-		ImportOpen:     myui.NewSignal(false),
-		TextOpen:       myui.NewSignal(false),
-		PromptOpen:     myui.NewSignal(false),
-		PromptPickOpen: myui.NewSignal(false),
-		DropHint:       myui.NewSignal(false),
-		PendingFiles:   myui.NewSignalFunc([]string{}, nil),
-		ImportKind:     myui.NewSignal(importKindAuto),
-		ImportSpace:    myui.NewSignal(""),
-		ImportTags:     myui.NewSignal(""),
-		TextTitle:      myui.NewSignal(""),
-		TextBody:       myui.NewSignal(""),
-		TextSource:     myui.NewSignal(""),
-		TextSpace:      myui.NewSignal(""),
-		TextTags:       myui.NewSignal(""),
-		PromptID:       myui.NewSignal(""),
-		PromptTitle:    myui.NewSignal(""),
-		PromptBody:     myui.NewSignal(""),
-		PromptSpace:    myui.NewSignal(""),
-		PromptTags:     myui.NewSignal(""),
-		PromptSaved:    myui.NewSignal(false),
-		PromptItems:    myui.NewSignalFunc([]library.Prompt{}, nil),
-		promptVars:     map[string]*myui.Signal[string]{},
+		store:             store,
+		picker:            picker,
+		filePicker:        &NativeFilePicker{},
+		LibraryName:       myui.NewSignal(""),
+		LibraryPath:       myui.NewSignal(""),
+		Notice:            myui.NewSignal(""),
+		Error:             myui.NewSignal(""),
+		HasLibrary:        myui.NewSignal(false),
+		Assets:            myui.NewSignalFunc([]library.Asset{}, nil),
+		LibraryCount:      myui.NewSignal(0),
+		Query:             myui.NewSignal(""),
+		Kind:              myui.NewSignal(""),
+		Space:             myui.NewSignal(""),
+		Tag:               myui.NewSignal(""),
+		Color:             myui.NewSignal(""),
+		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
+		Summary:           myui.NewSignal("全部资产 · 0 条"),
+		HasFilter:         myui.NewSignal(false),
+		ImportOpen:        myui.NewSignal(false),
+		TextOpen:          myui.NewSignal(false),
+		PromptOpen:        myui.NewSignal(false),
+		PromptPickOpen:    myui.NewSignal(false),
+		DropHint:          myui.NewSignal(false),
+		PendingFiles:      myui.NewSignalFunc([]string{}, nil),
+		ImportKind:        myui.NewSignal(importKindAuto),
+		ImportSpace:       myui.NewSignal(""),
+		ImportTags:        myui.NewSignal(""),
+		TextTitle:         myui.NewSignal(""),
+		TextBody:          myui.NewSignal(""),
+		TextSource:        myui.NewSignal(""),
+		TextSpace:         myui.NewSignal(""),
+		TextTags:          myui.NewSignal(""),
+		PromptID:          myui.NewSignal(""),
+		PromptTitle:       myui.NewSignal(""),
+		PromptBody:        myui.NewSignal(""),
+		PromptSpace:       myui.NewSignal(""),
+		PromptTags:        myui.NewSignal(""),
+		PromptSaved:       myui.NewSignal(false),
+		PromptItems:       myui.NewSignalFunc([]library.Prompt{}, nil),
+		promptVars:        map[string]*myui.Signal[string]{},
+		SelectedID:        myui.NewSignal(""),
+		InspectorAsset:    myui.NewSignalFunc(library.Asset{}, nil),
+		InspectorNotes:    myui.NewSignal(""),
+		InspectorTagDraft: myui.NewSignal(""),
+		InspectorHint:     myui.NewSignal(""),
+		InspectorVideoErr: myui.NewSignal(""),
+		inspectorVars:     map[string]*myui.Signal[string]{},
 	}
 }
 
@@ -264,8 +281,241 @@ func (s *Session) ClearFilters() {
 	_ = s.refreshView()
 }
 
+// SelectAsset opens the right inspector on one asset. Clicking another
+// card switches the inspector to that asset.
+func (s *Session) SelectAsset(id string) {
+	if s == nil || id == "" {
+		return
+	}
+	if s.SelectedID.Peek() != "" && s.SelectedID.Peek() != id {
+		s.SaveInspectorNotes()
+	}
+	lib := s.Library()
+	if lib == nil {
+		s.Error.Set("请先打开资料库再查看资产。")
+		return
+	}
+	asset, err := lib.EnsureVisuals(id)
+	if err != nil {
+		asset, err = lib.GetAsset(id)
+		if err != nil {
+			s.Error.Set(err.Error())
+			return
+		}
+	}
+	s.releaseInspectorVideo()
+	s.SelectedID.Set(asset.ID)
+	s.InspectorAsset.Set(asset)
+	s.InspectorNotes.Set(asset.Notes)
+	s.InspectorTagDraft.Set("")
+	s.InspectorHint.Set("")
+	s.InspectorVideoErr.Set("")
+	s.resetInspectorPromptVars()
+	InspectorOf(s).Open.Set(true)
+	if asset.Kind == library.KindVideo {
+		s.openInspectorVideo(asset)
+	}
+	if err := s.ReloadAssets(); err != nil {
+		s.Error.Set(err.Error())
+	}
+	s.Error.Set("")
+}
+
+// CloseInspector hides the right panel and releases playback. Center
+// filters and search stay as they were.
+func (s *Session) CloseInspector() {
+	if s == nil {
+		return
+	}
+	s.SaveInspectorNotes()
+	s.releaseInspectorVideo()
+	s.SelectedID.Set("")
+	s.InspectorAsset.Set(library.Asset{})
+	s.InspectorNotes.Set("")
+	s.InspectorTagDraft.Set("")
+	s.InspectorHint.Set("")
+	s.InspectorVideoErr.Set("")
+	s.resetInspectorPromptVars()
+	InspectorOf(s).Open.Set(false)
+	_ = s.ReloadAssets()
+}
+
+// CopyActivePrompt copies the prompt currently shown in the inspector.
+// Issue #7 wires Cmd/Ctrl+Shift+C to this helper.
+func (s *Session) CopyActivePrompt() {
+	if s == nil {
+		return
+	}
+	asset := s.InspectorAsset.Peek()
+	if asset.Kind != library.KindPrompt {
+		return
+	}
+	raw := true
+	p := library.AsPrompt(asset)
+	if len(p.Variables) > 0 && inspectorPromptFilled(s, p) {
+		raw = false
+	}
+	s.copyInspectorPrompt(raw)
+}
+
+// SaveInspectorNotes writes the notes field back to library.db.
+func (s *Session) SaveInspectorNotes() {
+	if s == nil {
+		return
+	}
+	id := s.SelectedID.Peek()
+	if id == "" {
+		return
+	}
+	lib := s.Library()
+	if lib == nil {
+		return
+	}
+	notes := s.InspectorNotes.Peek()
+	current := s.InspectorAsset.Peek()
+	if current.ID == id && current.Notes == notes {
+		return
+	}
+	updated, err := lib.UpdateNotes(id, notes)
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.InspectorAsset.Set(updated)
+}
+
+// AddInspectorTag attaches the draft tag to the selected asset.
+func (s *Session) AddInspectorTag() {
+	if s == nil {
+		return
+	}
+	id := s.SelectedID.Peek()
+	name := s.InspectorTagDraft.Peek()
+	lib := s.Library()
+	if id == "" || lib == nil {
+		return
+	}
+	updated, err := lib.AddTag(id, name)
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.InspectorAsset.Set(updated)
+	s.InspectorTagDraft.Set("")
+	if err := s.ReloadAssets(); err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.Error.Set("")
+	s.InspectorHint.Set("已添加标签。")
+}
+
+// RemoveInspectorTag detaches one tag from the selected asset.
+func (s *Session) RemoveInspectorTag(name string) {
+	if s == nil {
+		return
+	}
+	id := s.SelectedID.Peek()
+	lib := s.Library()
+	if id == "" || lib == nil {
+		return
+	}
+	updated, err := lib.RemoveTag(id, name)
+	if err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.InspectorAsset.Set(updated)
+	if err := s.ReloadAssets(); err != nil {
+		s.Error.Set(err.Error())
+		return
+	}
+	s.Error.Set("")
+	s.InspectorHint.Set("已去掉标签。")
+}
+
+// CopyInspectorHex copies one dominant color and shows a short hint.
+func (s *Session) CopyInspectorHex(hex string) {
+	hex = library.NormalizeHex(hex)
+	if hex == "" {
+		return
+	}
+	s.writeClipboard(hex)
+	s.InspectorHint.Set("已复制 " + hex)
+	s.Notice.Set("已复制 " + hex)
+}
+
+// InspectorPromptVarSignal is the fill-in field for one inspector prompt variable.
+func (s *Session) InspectorPromptVarSignal(name string) *myui.Signal[string] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.inspectorVars == nil {
+		s.inspectorVars = map[string]*myui.Signal[string]{}
+	}
+	if sig, ok := s.inspectorVars[name]; ok {
+		return sig
+	}
+	sig := myui.NewSignal("")
+	s.inspectorVars[name] = sig
+	return sig
+}
+
+func (s *Session) inspectorPromptValues() map[string]string {
+	p := library.AsPrompt(s.InspectorAsset.Peek())
+	out := make(map[string]string, len(p.Variables))
+	for _, name := range p.Variables {
+		out[name] = s.InspectorPromptVarSignal(name).Peek()
+	}
+	return out
+}
+
+func (s *Session) copyInspectorPrompt(raw bool) {
+	p := library.AsPrompt(s.InspectorAsset.Peek())
+	text := library.PromptCopyText(p, s.inspectorPromptValues(), raw)
+	s.writeClipboard(text)
+	if raw {
+		if len(p.Variables) == 0 {
+			s.InspectorHint.Set("已复制提示词全文。")
+			s.Notice.Set("已复制提示词全文。")
+			return
+		}
+		s.InspectorHint.Set("已复制原始模板。")
+		s.Notice.Set("已复制原始模板。")
+		return
+	}
+	s.InspectorHint.Set("已复制填好的提示词。")
+	s.Notice.Set("已复制填好的提示词。")
+}
+
+func inspectorPromptFilled(s *Session, p library.Prompt) bool {
+	for _, name := range p.Variables {
+		if s.InspectorPromptVarSignal(name).Peek() != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Session) resetInspectorPromptVars() {
+	s.mu.Lock()
+	s.inspectorVars = map[string]*myui.Signal[string]{}
+	s.mu.Unlock()
+}
+
+func (s *Session) writeClipboard(text string) {
+	if s == nil {
+		return
+	}
+	s.lastCopied = text
+	// Shortcut helpers may be invoked from tests outside a window; button
+	// clicks still write through the live MyGo context.
+	defer func() { _ = recover() }()
+	myui.Current().WriteClipboard(text)
+}
+
 // Close releases the current library.
 func (s *Session) Close() error {
+	s.releaseInspectorVideo()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.lib == nil {
@@ -287,6 +537,7 @@ func (s *Session) pick(title string) (string, error) {
 }
 
 func (s *Session) swap(next *library.Library) error {
+	s.CloseInspector()
 	s.resetFilters()
 	if err := s.refreshLibrary(next); err != nil {
 		_ = next.Close()

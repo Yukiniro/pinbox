@@ -240,6 +240,10 @@ func fillImportedAsset(path string, asset *Asset) error {
 			asset.Height = cfg.Height
 		}
 		_, _ = io.Copy(io.Discard, f)
+		fillAssetColors(path, asset)
+	case KindVideo:
+		fillAssetMetadata(path, asset)
+		fillAssetColors(path, asset)
 	}
 	return nil
 }
