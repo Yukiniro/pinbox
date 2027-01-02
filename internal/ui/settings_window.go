@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"runtime"
 	"sync"
 
@@ -15,10 +16,12 @@ import (
 const (
 	settingsWindowTitle  = "设置"
 	settingsWindowWidth  = 520
-	settingsWindowHeight = 400
+	settingsWindowHeight = 460
 	settingsMenuID       = "settings"
 	settingsMenuLabel    = "设置…"
 	settingsGearLabel    = "设置"
+	switchLibraryLabel   = "切换资料库…"
+	createLibraryLabel   = "新建资料库…"
 )
 
 var settingsGearIcon = myui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`))
@@ -30,6 +33,8 @@ var (
 	settingsOpen    bool
 	settingsCreates int
 	settingsFocuses int
+
+	revealInFileManager = defaultRevealInFileManager
 )
 
 // BindSettings remembers the session that Settings reads and writes.
@@ -113,8 +118,8 @@ func SettingsIsOpen() bool {
 	return settingsOpen && settingsWindowAliveLocked()
 }
 
-// SettingsView is the Settings window content: read-only 外观 and 资料库
-// sections that follow the current Orbit theme.
+// SettingsView is the Settings window content: a read-only 外观 section
+// and a 资料库 section that can reveal, switch, or create a library.
 func SettingsView(sess *Session) func() {
 	return func() {
 		if sess != nil {
@@ -140,7 +145,7 @@ func settingsContent(sess *Session) {
 			).Children(func() {
 				myui.Text("设置").Style(s.FontSize(18), s.FontWeight(s.Bold), s.NoShrink(true))
 				settingsSection("外观", func() string { return appearanceModeLabel(sess) })
-				settingsSection("资料库", func() string { return libraryModeLabel(sess) })
+				settingsLibrarySection(sess)
 			})
 		})
 }
@@ -207,6 +212,98 @@ func libraryModeLabel(sess *Session) string {
 		return "尚未打开资料库"
 	}
 	return name
+}
+
+func settingsLibrarySection(sess *Session) {
+	myui.Column().
+		Label("资料库").
+		Style(
+			s.Width(s.Fill),
+			s.Padding(14),
+			s.Gap(8),
+			s.Radius(theme.PanelRadius),
+			s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
+			s.BorderWidth(theme.PanelBorder),
+			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
+			s.NoShrink(true),
+		).
+		Children(func() {
+			myui.Text("资料库").Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
+			myui.Show(func() bool { return sess != nil && sess.HasLibrary.Get() }, func() {
+				myui.Text(func() string { return libraryModeLabel(sess) }).Style(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1))
+				myui.Text(func() string { return libraryCountLabel(sess) }).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1))
+				myui.Text(func() string {
+					if sess == nil {
+						return ""
+					}
+					return sess.LibraryPath.Get()
+				}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)).TruncateMiddle()
+				myui.Button(revealLibraryLabel()).OnClick(func() { revealCurrentLibrary(sess) })
+			}, func() {
+				myui.Text("尚未打开资料库").Style(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1))
+			})
+			myui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				myui.Button(switchLibraryLabel).OnClick(func() {
+					if sess != nil {
+						sess.OpenFromPicker()
+					}
+				})
+				myui.PrimaryButton(createLibraryLabel).OnClick(func() {
+					if sess != nil {
+						sess.CreateFromPicker()
+					}
+				})
+			})
+			myui.Show(func() bool { return sess != nil && sess.Error.Get() != "" }, func() {
+				myui.Text(func() string {
+					if sess == nil {
+						return ""
+					}
+					return sess.Error.Get()
+				}).Style(s.FontSize(12), s.TextColor(s.Palette.Danger), s.MaxLines(3))
+			})
+		})
+}
+
+func libraryCountLabel(sess *Session) string {
+	if sess == nil {
+		return "0 条资产"
+	}
+	return fmt.Sprintf("%d 条资产", sess.LibraryCount.Get())
+}
+
+func revealLibraryLabel() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "在访达中显示"
+	case "windows":
+		return "在文件资源管理器中显示"
+	default:
+		return "在文件管理器中显示"
+	}
+}
+
+func defaultRevealInFileManager(path string) error {
+	return mygo.Shell.RevealItem(path)
+}
+
+func revealCurrentLibrary(sess *Session) {
+	if sess == nil || !sess.HasLibrary.Peek() {
+		if sess != nil {
+			sess.Error.Set("请先打开资料库。")
+		}
+		return
+	}
+	path := sess.LibraryPath.Peek()
+	if path == "" {
+		sess.Error.Set("请先打开资料库。")
+		return
+	}
+	if err := revealInFileManager(path); err != nil {
+		sess.Error.Set("无法在文件管理器中显示资料库文件夹：" + err.Error())
+		return
+	}
+	sess.Error.Set("")
 }
 
 func appMenu() *mygo.Menu {
@@ -277,7 +374,7 @@ func openNativeSettingsWindow(sess *Session) {
 		Width:     settingsWindowWidth,
 		Height:    settingsWindowHeight,
 		MinWidth:  420,
-		MinHeight: 320,
+		MinHeight: 400,
 		StateKey:  "settings",
 		Content:   myui.View(SettingsView(sess)),
 	})
@@ -311,4 +408,5 @@ func resetSettingsForTest() {
 	settingsCreates = 0
 	settingsFocuses = 0
 	settingsMu.Unlock()
+	revealInFileManager = defaultRevealInFileManager
 }
