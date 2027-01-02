@@ -40,6 +40,9 @@ func TestImportImageVideoTextDesignAndRejectUnsupported(t *testing.T) {
 	if !tt.HasText("导入文件") {
 		t.Fatalf("import dialog missing after drop, texts=%q", tt.Texts())
 	}
+	if tt.HasExactText("空间") || tt.HasExactText("集合") {
+		t.Fatalf("import dialog still shows collection fields, texts=%q", tt.Texts())
+	}
 	if err := tt.Click("导入到资料库"); err != nil {
 		t.Fatal(err)
 	}
@@ -224,6 +227,55 @@ func TestPromptVariablesFillCopyAndReopen(t *testing.T) {
 	}
 	if !tt.HasText("产品名") || !tt.HasText("颜色") {
 		t.Fatalf("reopened variables missing, texts=%q", tt.Texts())
+	}
+}
+
+func TestEditPromptKeepsExistingSpaceName(t *testing.T) {
+	root := createEmptyLibrary(t, "旧空间提示词库")
+	lib, err := library.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := lib.CreatePrompt(library.PromptDraft{
+		Title:     "旧空间提示词",
+		Body:      "保留原来的空间字段。",
+		SpaceName: "品牌",
+		Tags:      []library.Tag{{Name: "prompt"}},
+	})
+	if err != nil {
+		_ = lib.Close()
+		t.Fatal(err)
+	}
+	if err := lib.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	sess, _ := newTestSession(t, nil)
+	if err := sess.OpenAt(root); err != nil {
+		t.Fatal(err)
+	}
+	tt := myui.NewTester(View(sess), 1200, 780)
+	t.Cleanup(tt.Close)
+
+	if err := tt.Click("打开提示词"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("旧空间提示词"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.HasExactText("空间") || tt.HasText("可选空间") {
+		t.Fatalf("prompt editor still shows space field, texts=%q", tt.Texts())
+	}
+	typeInto(t, tt, "提示词标题", "旧空间提示词改名")
+	if err := tt.Click("保存提示词"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := sess.Library().GetPrompt(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "旧空间提示词改名" || got.SpaceName != "品牌" {
+		t.Fatalf("edited prompt = title %q space %q", got.Title, got.SpaceName)
 	}
 }
 

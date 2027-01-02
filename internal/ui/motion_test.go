@@ -224,7 +224,7 @@ func TestDialogTransitionIsInterruptible(t *testing.T) {
 	}
 }
 
-func TestCollectionsAndFilterRowsTransitionWithoutOverlap(t *testing.T) {
+func TestFilterRowsTransitionWithoutOverlap(t *testing.T) {
 	root := seedNavLibrary(t)
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
@@ -233,28 +233,10 @@ func TestCollectionsAndFilterRowsTransitionWithoutOverlap(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if _, ok := tt.Find("space:官网"); !ok {
-		t.Fatalf("collections missing, texts=%q", tt.Texts())
+	if _, ok := tt.Find("官网"); !ok {
+		t.Fatalf("tags missing, texts=%q", tt.Texts())
 	}
-	if err := tt.Click("集合"); err != nil {
-		t.Fatal(err)
-	}
-	if sess.CollectionsOpen.Peek() {
-		t.Fatal("collections did not collapse immediately")
-	}
-	if _, ok := tt.Find("space:官网"); ok {
-		t.Fatal("collapsed collection row still hittable")
-	}
-	settleMotion(tt)
-	if err := tt.Click("集合"); err != nil {
-		t.Fatal(err)
-	}
-	settleMotion(tt)
-	if _, ok := tt.Find("space:官网"); !ok {
-		t.Fatalf("expanded collections missing rows, texts=%q", tt.Texts())
-	}
-
-	if err := tt.Click("space:官网"); err != nil {
+	if err := tt.Click("官网"); err != nil {
 		t.Fatal(err)
 	}
 	settleMotion(tt)

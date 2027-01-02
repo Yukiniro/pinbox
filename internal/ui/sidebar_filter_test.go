@@ -11,7 +11,7 @@ import (
 	"github.com/Yukiniro/pinbox/internal/library"
 )
 
-func TestSidebarTypeSpaceTagColorIntersection(t *testing.T) {
+func TestSidebarTypeTagIntersection(t *testing.T) {
 	root := seedFilterUILibrary(t)
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
@@ -33,20 +33,17 @@ func TestSidebarTypeSpaceTagColorIntersection(t *testing.T) {
 		t.Fatalf("type filter kept other kinds, texts=%q", tt.Texts())
 	}
 
-	if err := tt.Click("官网"); err != nil {
-		t.Fatal(err)
-	}
 	if err := tt.Click("宣传"); err != nil {
 		t.Fatal(err)
 	}
 	if !tt.HasText("中文宣传片") {
 		t.Fatalf("intersection lost the matching video, texts=%q", tt.Texts())
 	}
-	if sess.Kind.Peek() != string(library.KindVideo) || sess.Space.Peek() != "官网" || sess.Tag.Peek() != "宣传" {
-		t.Fatalf("filter state = kind %q space %q tag %q", sess.Kind.Peek(), sess.Space.Peek(), sess.Tag.Peek())
+	if sess.Kind.Peek() != string(library.KindVideo) || sess.Tag.Peek() != "宣传" {
+		t.Fatalf("filter state = kind %q tag %q", sess.Kind.Peek(), sess.Tag.Peek())
 	}
 	if !tt.HasText("中文宣传片") || len(sess.Assets.Get()) != 1 {
-		t.Fatalf("type+space+tag intersection = %#v texts=%q", sess.Assets.Get(), tt.Texts())
+		t.Fatalf("type+tag intersection = %#v texts=%q", sess.Assets.Get(), tt.Texts())
 	}
 }
 
@@ -62,7 +59,7 @@ func TestClearFiltersRestoresAllAssets(t *testing.T) {
 	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("官网"); err != nil {
+	if err := tt.Click("截图"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.HasText("中文宣传片") {
@@ -209,16 +206,15 @@ func TestImportCreateEditRefreshesFacetsAndFilters(t *testing.T) {
 
 	img := writeImportFile(t, t.TempDir(), "官网首页.png", tinyPNGBytes(t))
 	sess.HandleDrop([]string{img})
-	sess.ImportSpace.Set("官网")
 	sess.ImportTags.Set("截图")
 	sess.ConfirmImport()
 	if sess.LibraryCount.Peek() != 1 {
 		t.Fatalf("library count after import = %d", sess.LibraryCount.Peek())
 	}
-	if !facetHas(sess.Facets.Peek().Kinds, "图片", 1) || !facetHas(sess.Facets.Peek().Spaces, "官网", 1) || !facetHas(sess.Facets.Peek().Tags, "截图", 1) {
+	if !facetHas(sess.Facets.Peek().Kinds, "图片", 1) || !facetHas(sess.Facets.Peek().Tags, "截图", 1) {
 		t.Fatalf("facets after import = %+v", sess.Facets.Peek())
 	}
-	if !tt.HasText("官网首页") || !tt.HasText("官网") || !tt.HasText("截图") {
+	if !tt.HasText("官网首页") || !tt.HasText("截图") {
 		t.Fatalf("imported asset missing from filtered view, texts=%q", tt.Texts())
 	}
 
@@ -229,7 +225,6 @@ func TestImportCreateEditRefreshesFacetsAndFilters(t *testing.T) {
 
 	sess.TextTitle.Set("组件今日最高")
 	sess.TextBody.Set("今日最高来自桌面组件。")
-	sess.TextSpace.Set("产品")
 	sess.TextTags.Set("组件")
 	sess.SaveTextDraft()
 	if sess.LibraryCount.Peek() != 2 {
@@ -245,7 +240,6 @@ func TestImportCreateEditRefreshesFacetsAndFilters(t *testing.T) {
 	sess.ClearFilters()
 	sess.PromptTitle.Set("图标背景修改提示词")
 	sess.PromptBody.Set("把 {{产品名}} 的背景改成 {{颜色}}。")
-	sess.PromptSpace.Set("品牌")
 	sess.PromptTags.Set("图标")
 	sess.SavePrompt()
 	if sess.LibraryCount.Peek() != 3 || !facetHas(sess.Facets.Peek().Kinds, "提示词", 1) {
@@ -287,8 +281,11 @@ func TestFilterSearchLightAndDark(t *testing.T) {
 
 	light := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(light.Close)
-	if !light.HasText("类型") || !light.HasText("集合") || !light.HasText("搜索资产") {
+	if !light.HasText("类型") || !light.HasText("标签") || !light.HasText("搜索资产") {
 		t.Fatalf("light sidebar incomplete, texts=%q", light.Texts())
+	}
+	if light.HasExactText("集合") || light.HasExactText("空间") {
+		t.Fatalf("light sidebar still shows collections, texts=%q", light.Texts())
 	}
 	if light.HasText("颜色") {
 		t.Fatalf("sidebar still shows color filters, texts=%q", light.Texts())

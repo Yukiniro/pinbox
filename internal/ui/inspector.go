@@ -132,11 +132,6 @@ func inspectorPreview(sess *Session, a library.Asset) {
 func inspectorMeta(a library.Asset) {
 	myui.Text("信息").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
 	metaLine("类型", kindLabel(a.Kind))
-	space := strings.TrimSpace(a.SpaceName)
-	if space == "" {
-		space = "未分空间"
-	}
-	metaLine("空间", space)
 	path := strings.TrimSpace(a.RelPath)
 	if path == "" {
 		path = "无文件"

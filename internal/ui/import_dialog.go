@@ -17,7 +17,7 @@ func importDialogs(sess *Session) {
 		}))
 		applyDialogMotion(panel)
 		myui.Text("导入文件").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		myui.Text("标明类型，并可放入空间、加上标签。设计资产按图片收取，只是类型不同。").
+		myui.Text("标明类型，并可加上标签。设计资产按图片收取，只是类型不同。").
 			Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 		myui.Text(func() string {
 			files := sess.PendingFiles.Get()
@@ -40,8 +40,6 @@ func importDialogs(sess *Session) {
 			myui.Radio(sess.ImportKind, importKindDesign, importKindDesign)
 		}).Style(s.Gap(8))
 
-		myui.Text("空间").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-		myui.TextInput(sess.ImportSpace).Placeholder("可选空间").Label("导入空间").Style(s.Width(s.Fill))
 		myui.Text("标签").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		myui.TextInput(sess.ImportTags).Placeholder("多个标签用逗号分隔").Label("导入标签").Style(s.Width(s.Fill))
 
@@ -63,7 +61,6 @@ func importDialogs(sess *Session) {
 		myui.TextInput(sess.TextTitle).Placeholder("标题").Label("文本标题").Style(s.Width(s.Fill))
 		myui.TextArea(sess.TextBody).Placeholder("正文").Label("文本正文").Style(s.Width(s.Fill), s.MinHeight(120))
 		myui.TextInput(sess.TextSource).Placeholder("可选出处").Label("文本出处").Style(s.Width(s.Fill))
-		myui.TextInput(sess.TextSpace).Placeholder("可选空间").Label("文本空间").Style(s.Width(s.Fill))
 		myui.TextInput(sess.TextTags).Placeholder("多个标签用逗号分隔").Label("文本标签").Style(s.Width(s.Fill))
 		myui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 			myui.Button("取消文本").OnClick(func() { sess.TextOpen.Set(false) })
