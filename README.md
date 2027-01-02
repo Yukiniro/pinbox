@@ -6,7 +6,7 @@
 
 本地优先的桌面个人资产工作台，用来整理媒体、设计参考和提示词。
 
-当前已具备本地资料库的新建、打开、切换与整夹复制，图片、视频、文本和提示词的导入与编辑，按可用宽度切换的 2、3、4 列瀑布流，侧栏按类型和标签筛选与顶部实时检索，右侧检视器预览与备注，以及浅色 / 暗色切换、偏好记忆和搜索、复制、关闭检视器的基础快捷键。
+当前已具备统一托管存储：启动即打开 Pinbox 自己的存储，侧栏固定显示「Pinbox」，设置页可查看并更改存储位置。此外还包括图片、视频、文本和提示词的导入与编辑，按可用宽度切换的 2、3、4 列瀑布流，侧栏按类型和标签筛选与顶部实时检索，右侧检视器预览与备注，以及浅色 / 暗色切换、偏好记忆和搜索、复制、关闭检视器的基础快捷键。
 
 ## 开发
 
@@ -32,7 +32,7 @@ go run ./cmd/pinbox
 go run ./cmd/pinbox -library /path/to/library
 ```
 
-资料库是一个普通文件夹，内含 `library.db`、`files/`、`manifest.json`、`backups/` 和 `cache/thumbs/`。导入文件落在 `files/<asset-id>/<原文件名>`，数据库只保存正斜杠相对路径，整个文件夹复制到别处后仍可打开。`backups/` 保存升级前快照，`cache/` 是可重建缓存，备份或搬家时可以跳过。存储位置 `storagePath` 和浅色 / 暗色偏好写在用户配置目录的 `Pinbox/config.json`；`storagePath` 留空时默认使用 `Pinbox/Library`。
+Pinbox 把资产收进自己的托管目录，内含 `library.db`、`files/`、`manifest.json`、`backups/` 和 `cache/thumbs/`。导入文件落在 `files/<asset-id>/<原文件名>`，数据库只保存正斜杠相对路径。`backups/` 保存升级前快照，`cache/` 是可重建缓存，备份或搬家时可以跳过。存储位置 `storagePath` 和浅色 / 暗色偏好写在用户配置目录的 `Pinbox/config.json`；`storagePath` 留空时默认使用 `Pinbox/Library`。首次启动会自动创建该默认存储；之后可在设置的「存储位置」里显示或更改位置。
 
 `github.com/egoist/mygo` 锁定为 `v1.0.0-beta.17`。macOS 正式发版走 `mygo build`。
 

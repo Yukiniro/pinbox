@@ -13,6 +13,7 @@ const (
 	fileName    = "config.json"
 	libraryName = "Library"
 	envPath     = "PINBOX_CONFIG"
+	envStorage  = "PINBOX_STORAGE"
 )
 
 const (
@@ -61,8 +62,12 @@ func DefaultPath() (string, error) {
 	return filepath.Join(dir, dirName, fileName), nil
 }
 
-// DefaultStoragePath is os.UserConfigDir()/Pinbox/Library.
+// DefaultStoragePath is os.UserConfigDir()/Pinbox/Library, unless
+// PINBOX_STORAGE points at a folder. Tests should set PINBOX_STORAGE.
 func DefaultStoragePath() (string, error) {
+	if p := strings.TrimSpace(os.Getenv(envStorage)); p != "" {
+		return filepath.Abs(p)
+	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -173,10 +178,10 @@ type Restore struct {
 	Missing bool
 }
 
-// RestoreLastLibrary returns the last path when the folder still exists.
-// A moved or deleted folder falls back to the empty onboarding state.
-// An empty StoragePath stays on the onboarding screen until the unified
-// storage UI opens DefaultStoragePath automatically.
+// RestoreLastLibrary returns the configured storage path when the folder
+// still exists. A missing custom path asks the UI to reconnect; it never
+// means "create an empty store over the missing folder". An empty
+// StoragePath is resolved by the UI through DefaultStoragePath.
 func RestoreLastLibrary(prefs Preferences) Restore {
 	path := strings.TrimSpace(prefs.StoragePath)
 	if path == "" {
@@ -185,7 +190,7 @@ func RestoreLastLibrary(prefs Preferences) Restore {
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		return Restore{
-			Notice:  "上次打开的资料库已找不到。请新建一个资料库，或选择已有的资料库文件夹。",
+			Notice:  "已配置的存储位置无法访问。请重新连接，或选择已有的存储。Pinbox 不会在原位置创建空存储。",
 			Missing: true,
 		}
 	}

@@ -20,8 +20,7 @@ const (
 	settingsMenuID       = "settings"
 	settingsMenuLabel    = "设置…"
 	settingsGearLabel    = "设置"
-	switchLibraryLabel   = "切换资料库…"
-	createLibraryLabel   = "新建资料库…"
+	changeStorageLabel   = "更改存储位置…"
 )
 
 var settingsGearIcon = myui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`))
@@ -119,7 +118,7 @@ func SettingsIsOpen() bool {
 }
 
 // SettingsView is the Settings window content: an 外观 mode picker and a
-// 资料库 section that can reveal, switch, or create a library.
+// 存储位置 section that can reveal or relocate managed storage.
 func SettingsView(sess *Session) func() {
 	return func() {
 		DisableLaunchMotion()
@@ -196,20 +195,9 @@ func settingsAppearanceSection(sess *Session) {
 		})
 }
 
-func libraryModeLabel(sess *Session) string {
-	if sess == nil || !sess.HasLibrary.Get() {
-		return "尚未打开资料库"
-	}
-	name := sess.LibraryName.Get()
-	if name == "" {
-		return "尚未打开资料库"
-	}
-	return name
-}
-
 func settingsLibrarySection(sess *Session) {
 	myui.Column().
-		Label("资料库").
+		Label("存储位置").
 		Style(
 			s.Width(s.Fill),
 			s.Padding(14),
@@ -221,31 +209,26 @@ func settingsLibrarySection(sess *Session) {
 			s.NoShrink(true),
 		).
 		Children(func() {
-			myui.Text("资料库").Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
+			myui.Text("存储位置").Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
+			myui.Text(func() string { return libraryCountLabel(sess) }).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1))
+			myui.Text(func() string {
+				if sess == nil {
+					return ""
+				}
+				return sess.LibraryPath.Get()
+			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)).TruncateMiddle()
 			myui.Show(func() bool { return sess != nil && sess.HasLibrary.Get() }, func() {
-				myui.Text(func() string { return libraryModeLabel(sess) }).Style(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1))
-				myui.Text(func() string { return libraryCountLabel(sess) }).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1))
-				myui.Text(func() string {
-					if sess == nil {
-						return ""
-					}
-					return sess.LibraryPath.Get()
-				}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)).TruncateMiddle()
-				myui.Button(revealLibraryLabel()).OnClick(func() { revealCurrentLibrary(sess) })
+				myui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					myui.Button(revealLibraryLabel()).OnClick(func() { revealCurrentLibrary(sess) })
+					myui.PrimaryButton(changeStorageLabel).OnClick(func() {
+						if sess != nil {
+							sess.ChangeStorageFromPicker()
+						}
+					})
+				})
 			}, func() {
-				myui.Text("尚未打开资料库").Style(s.FontSize(14), s.FontWeight(s.Medium), s.MaxLines(1))
-			})
-			myui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				myui.Button(switchLibraryLabel).OnClick(func() {
-					if sess != nil {
-						sess.OpenFromPicker()
-					}
-				})
-				myui.PrimaryButton(createLibraryLabel).OnClick(func() {
-					if sess != nil {
-						sess.CreateFromPicker()
-					}
-				})
+				myui.Text("当前存储位置无法访问。请回到主窗口重新连接。").
+					Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 			})
 			myui.Show(func() bool { return sess != nil && sess.Error.Get() != "" }, func() {
 				myui.Text(func() string {
@@ -254,6 +237,14 @@ func settingsLibrarySection(sess *Session) {
 					}
 					return sess.Error.Get()
 				}).Style(s.FontSize(12), s.TextColor(s.Palette.Danger), s.MaxLines(3))
+			})
+			myui.Show(func() bool { return sess != nil && sess.Notice.Get() != "" && sess.Error.Get() == "" }, func() {
+				myui.Text(func() string {
+					if sess == nil {
+						return ""
+					}
+					return sess.Notice.Get()
+				}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 			})
 		})
 }
@@ -283,17 +274,17 @@ func defaultRevealInFileManager(path string) error {
 func revealCurrentLibrary(sess *Session) {
 	if sess == nil || !sess.HasLibrary.Peek() {
 		if sess != nil {
-			sess.Error.Set("请先打开资料库。")
+			sess.Error.Set("请先打开存储。")
 		}
 		return
 	}
 	path := sess.LibraryPath.Peek()
 	if path == "" {
-		sess.Error.Set("请先打开资料库。")
+		sess.Error.Set("请先打开存储。")
 		return
 	}
 	if err := revealInFileManager(path); err != nil {
-		sess.Error.Set("无法在文件管理器中显示资料库文件夹：" + err.Error())
+		sess.Error.Set("无法在文件管理器中显示存储文件夹：" + err.Error())
 		return
 	}
 	sess.Error.Set("")

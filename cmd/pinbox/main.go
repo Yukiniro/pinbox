@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	libraryPath := flag.String("library", "", "启动时打开的资料库文件夹")
+	libraryPath := flag.String("library", "", "启动时打开的存储文件夹")
 	configPath := flag.String("config", "", "偏好设置文件路径，默认使用用户配置目录")
 	flag.Parse()
 

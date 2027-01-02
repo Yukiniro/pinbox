@@ -27,14 +27,14 @@ func TestSettingsViewShowsAppearanceAndLibraryReadOnly(t *testing.T) {
 	tt := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(tt.Close)
 
-	if !tt.HasText("外观") || !tt.HasText("资料库") {
+	if !tt.HasText("外观") || !tt.HasText("存储位置") {
 		t.Fatalf("settings sections missing, texts=%q", tt.Texts())
 	}
 	if !tt.HasText("跟随系统") || !tt.HasText("浅色") || !tt.HasText("暗色") {
 		t.Fatalf("appearance choices missing, texts=%q", tt.Texts())
 	}
-	if !tt.HasText("设置库") {
-		t.Fatalf("library name missing, texts=%q", tt.Texts())
+	if !tt.HasText(root) {
+		t.Fatalf("storage path missing, texts=%q", tt.Texts())
 	}
 }
 
@@ -51,8 +51,8 @@ func TestSettingsViewShowsEmptyLibraryAndDarkAppearance(t *testing.T) {
 	if !tt.HasText("暗色") {
 		t.Fatalf("dark appearance missing, texts=%q", tt.Texts())
 	}
-	if !tt.HasText("尚未打开资料库") {
-		t.Fatalf("empty library copy missing, texts=%q", tt.Texts())
+	if !tt.HasText("存储位置") {
+		t.Fatalf("storage section missing, texts=%q", tt.Texts())
 	}
 	assertChromeColor(t, tt, theme.DarkChrome)
 	dark, synced := TitlebarSyncedDark()
