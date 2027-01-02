@@ -23,13 +23,24 @@ func assetCard(sess *Session, a library.Asset) {
 	aspect := AssetAspect(a)
 	myui.Column().
 		Label("card:"+title).
+		OnClick(func() {
+			if sess != nil {
+				sess.SelectAsset(a.ID)
+			}
+		}).
 		Style(
 			s.Width(s.Fill),
 			s.MinWidth(0),
 			s.Padding(cardPad),
 			s.Gap(6),
 			s.Radius(10),
-			s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Card }),
+			s.Cursor(s.CursorPointer),
+			s.Background(func() s.Color {
+				if sess != nil && sess.SelectedID.Get() == a.ID {
+					return theme.Of(myui.Current().Theme()).Select
+				}
+				return theme.Of(myui.Current().Theme()).Card
+			}),
 			s.BorderWidth(cardBorder),
 			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
 			s.Overflow(s.Clip),

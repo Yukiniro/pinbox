@@ -82,30 +82,12 @@ func workbench(sess *Session) {
 					})
 				})
 				myui.Show(func() bool { return chrome.Open.Get() }, func() {
-					inspectorSlot(chrome)
+					inspector(sess, chrome)
 				})
 			})
 			importDialogs(sess)
 			promptDialogs(sess)
 		})
-}
-
-func inspectorSlot(chrome *InspectorChrome) {
-	width := chrome.Width
-	if width <= 0 {
-		width = DefaultInspectorWidth
-	}
-	myui.Column().
-		Label("inspector-slot").
-		Style(
-			s.Width(width),
-			s.Height(s.Fill),
-			s.NoShrink(true),
-			s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
-			s.BorderWidth(theme.PanelBorder),
-			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
-			s.Radius(theme.PanelRadius),
-		)
 }
 
 func statusLine(sess *Session) {
