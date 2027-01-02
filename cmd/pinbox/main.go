@@ -29,6 +29,8 @@ func main() {
 	ui.ApplySavedTitlebar(sess.Theme.Peek())
 
 	mygo.App.SetName("Pinbox")
+	ui.BindSettings(sess)
+	ui.InstallAppMenu()
 	mygo.App.WhenReady(func() {
 		if err := mygo.App.Dock.SetIcon(icon.PNG); err != nil {
 			log.Printf("设置 Dock 图标失败: %v", err)
@@ -42,6 +44,7 @@ func main() {
 			StateKey:  "main",
 			Content:   myui.View(ui.View(sess)),
 		})
+		ui.BindMainWindow(win)
 		if err := win.SetIcon(icon.PNG); err != nil {
 			log.Printf("设置窗口图标失败: %v", err)
 		}

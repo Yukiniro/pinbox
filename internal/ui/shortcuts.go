@@ -10,6 +10,7 @@ import (
 
 func bindShortcuts(sess *Session) {
 	myui.Shortcut(myui.Cmd, myui.KeyF, func() { FocusSearchBar(sess) })
+	myui.Shortcut(myui.Cmd, myui.KeyComma, func() { OpenSettingsFor(sess) })
 	myui.Shortcut(myui.Cmd|myui.Shift, myui.KeyC, func() { copyActivePrompt(sess) })
 	myui.Shortcut(0, myui.KeyEscape, func() { closeInspectorFromShortcut(sess) })
 }
