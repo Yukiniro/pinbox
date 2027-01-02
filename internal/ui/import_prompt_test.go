@@ -382,6 +382,7 @@ func saveImportShot(t *testing.T, sess *Session, img, path string, dark bool) {
 	if !tt.DropFiles(myui.Point{X: 640, Y: 400}, img) {
 		t.Fatal("screenshot drop failed")
 	}
+	settleMotion(tt)
 	writeTesterPNG(t, tt, path)
 }
 
@@ -395,6 +396,7 @@ func savePromptShot(t *testing.T, sess *Session, path string, dark bool) {
 	if err := tt.Click("新建提示词"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	typeInto(t, tt, "提示词标题", "图标背景修改提示词")
 	typeInto(t, tt, "提示词正文", "把 {{产品名}} 的背景改成 {{颜色}}。")
 	writeTesterPNG(t, tt, path)

@@ -45,13 +45,6 @@ func canvasAssets(sess *Session) []library.Asset {
 func assetMasonry(sess *Session, centerWidth func() float32) {
 	canvasCountLabel(sess)
 	myui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.Scroll)).Children(func() {
-		myui.Dynamic(func() {
-			assets := canvasAssets(sess)
-			width := float32(0)
-			if centerWidth != nil {
-				width = centerWidth()
-			}
-			Waterfall(sess, assets, width)
-		})
+		Waterfall(sess, centerWidth)
 	})
 }

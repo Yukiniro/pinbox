@@ -86,7 +86,9 @@ func sidebar(sess *Session, windowHeight func() float32) {
 				Children(func() {
 					navSection("类型", compact)
 					myui.For(func() []string { return visibleKindValues(sess) }, kindNavKey, func(value string) {
-						kindNavItem(value, sess, compact)
+						myui.Column().Style(append([]s.Attr{s.Width(s.Fill), s.NoShrink(true)}, listMotion()...)...).Children(func() {
+							kindNavItem(value, sess, compact)
+						})
 					})
 
 					collectionSection(sess, compact)
@@ -154,9 +156,25 @@ func collectionSection(sess *Session, compact func() bool) {
 				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 			})
 		myui.Show(func() bool { return sess.CollectionsOpen.Get() }, func() {
-			myui.For(func() []string { return visibleCollectionKeys(sess) }, collectionNavKey, func(key string) {
-				collectionNavByKey(key, sess, compact)
-			})
+			myui.Column().
+				Label("集合列表").
+				Style(append([]s.Attr{
+					s.Width(s.Fill),
+					s.Overflow(s.Clip),
+					s.Gap(func() float32 {
+						if compact() {
+							return 0
+						}
+						return 2
+					}),
+				}, collectionMotion()...)...).
+				Children(func() {
+					myui.For(func() []string { return visibleCollectionKeys(sess) }, collectionNavKey, func(key string) {
+						myui.Column().Style(append([]s.Attr{s.Width(s.Fill), s.NoShrink(true)}, listMotion()...)...).Children(func() {
+							collectionNavByKey(key, sess, compact)
+						})
+					})
+				})
 		})
 	})
 }

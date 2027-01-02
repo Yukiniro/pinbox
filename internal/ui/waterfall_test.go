@@ -136,6 +136,7 @@ func TestWorkbenchColumnsFollowWindowAndInspector(t *testing.T) {
 	tt.Resize(1200, 780)
 	InspectorOf(sess).Open.Set(true)
 	tt.Frame()
+	settleMotion(tt)
 	if !tt.HasText("竖屏界面") {
 		t.Fatalf("cards missing after inspector open, texts=%q", tt.Texts())
 	}
@@ -149,6 +150,7 @@ func TestWorkbenchColumnsFollowWindowAndInspector(t *testing.T) {
 
 	InspectorOf(sess).Open.Set(false)
 	tt.Frame()
+	settleMotion(tt)
 	if got := visibleColumnCount(t, tt, masonryTitles()); got != 3 {
 		t.Fatalf("inspector closed at 1200 columns = %d, want 3", got)
 	}
@@ -170,6 +172,7 @@ func TestFilteredSubsetKeepsActiveColumnCount(t *testing.T) {
 	subset := []library.Asset{all[0], all[2], all[4], all[5]}
 	sess.Assets.Set(subset)
 	tt.Frame()
+	settleMotion(tt)
 
 	if tt.HasText(all[1].Title) {
 		t.Fatalf("filtered-out card still visible: %s", all[1].Title)

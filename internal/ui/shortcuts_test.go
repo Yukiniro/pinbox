@@ -60,6 +60,7 @@ func TestCopyShortcutCopiesActivePromptWithoutHijackingInput(t *testing.T) {
 	if err := tt.Click("card:" + withVars.Title); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if !InspectorOf(sess).Open.Peek() || sess.InspectorAsset.Peek().ID != withVars.ID {
 		t.Fatalf("inspector did not open the prompt card, id=%q open=%v", sess.SelectedID.Peek(), InspectorOf(sess).Open.Peek())
 	}
@@ -92,6 +93,7 @@ func TestCopyShortcutCopiesActivePromptWithoutHijackingInput(t *testing.T) {
 	if err := tt.Click("card:" + verbatim.Title); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	tt.Key(myui.Cmd|myui.Shift, myui.KeyC)
 	if got := tt.Clipboard(); got != verbatim.Body {
 		t.Fatalf("verbatim shortcut copy = %q", got)
