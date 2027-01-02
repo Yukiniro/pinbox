@@ -15,9 +15,10 @@ const (
 )
 
 const (
-	// ThemeLight and ThemeDark are the persisted appearance names.
-	ThemeLight = "light"
-	ThemeDark  = "dark"
+	// ThemeSystem, ThemeLight and ThemeDark are the persisted appearance names.
+	ThemeSystem = "system"
+	ThemeLight  = "light"
+	ThemeDark   = "dark"
 )
 
 // Preferences are the local app settings persisted outside any library.
@@ -26,7 +27,9 @@ type Preferences struct {
 	Theme           string `json:"theme,omitempty"`
 }
 
-// NormalizeTheme keeps only the light and dark names Pinbox writes.
+// NormalizeTheme keeps the system, light and dark names Pinbox writes.
+// An empty or unknown value follows the system, which is the default for
+// new configs. Existing "light" and "dark" files stay as they are.
 func NormalizeTheme(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case ThemeDark:
@@ -34,7 +37,7 @@ func NormalizeTheme(name string) string {
 	case ThemeLight:
 		return ThemeLight
 	default:
-		return ""
+		return ThemeSystem
 	}
 }
 
@@ -88,7 +91,7 @@ func (s *Store) Load() (Preferences, error) {
 	data, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return Preferences{}, nil
+			return Preferences{Theme: ThemeSystem}, nil
 		}
 		return Preferences{}, err
 	}
@@ -133,7 +136,7 @@ func (s *Store) RememberLibrary(libraryPath string) error {
 	return s.Save(prefs)
 }
 
-// RememberTheme stores the light or dark appearance that should reopen next launch.
+// RememberTheme stores the system, light or dark appearance that should reopen next launch.
 func (s *Store) RememberTheme(themeName string) error {
 	prefs, err := s.Load()
 	if err != nil {

@@ -101,7 +101,6 @@ func sidebar(sess *Session, windowHeight func() float32) {
 		myui.Show(func() bool { return !sess.HasLibrary.Get() }, func() {
 			myui.Box().Style(s.Grow(1), s.MinHeight(0))
 		})
-		themeToggle(sess)
 		settingsGear(sess)
 	})
 }
@@ -293,11 +292,11 @@ func visibleCollectionFacets(sess *Session) []collectionFacet {
 func facetScrollHeight(windowH float32, compact bool) float32 {
 	slot := float32(32)
 	top := float32(72)
-	bottom := float32(124)
+	bottom := float32(56)
 	if compact {
 		slot = 24
 		top = 56
-		bottom = 116
+		bottom = 48
 	}
 	avail := windowH - top - bottom
 	if avail < slot {

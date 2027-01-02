@@ -30,14 +30,11 @@ func TestSettingsViewShowsAppearanceAndLibraryReadOnly(t *testing.T) {
 	if !tt.HasText("外观") || !tt.HasText("资料库") {
 		t.Fatalf("settings sections missing, texts=%q", tt.Texts())
 	}
-	if !tt.HasText("浅色") {
-		t.Fatalf("current appearance missing, texts=%q", tt.Texts())
+	if !tt.HasText("跟随系统") || !tt.HasText("浅色") || !tt.HasText("暗色") {
+		t.Fatalf("appearance choices missing, texts=%q", tt.Texts())
 	}
 	if !tt.HasText("设置库") {
 		t.Fatalf("library name missing, texts=%q", tt.Texts())
-	}
-	if tt.HasText("跟随系统") {
-		t.Fatalf("settings showed unfinished appearance control, texts=%q", tt.Texts())
 	}
 }
 

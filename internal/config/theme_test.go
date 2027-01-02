@@ -49,15 +49,21 @@ func TestSaveAndLoadThemeAlongsideLibraryPath(t *testing.T) {
 	}
 }
 
-func TestNormalizeThemeRejectsUnknownValues(t *testing.T) {
+func TestNormalizeThemeKeepsKnownValuesAndDefaultsToSystem(t *testing.T) {
 	if got := NormalizeTheme(" Dark "); got != ThemeDark {
 		t.Fatalf("NormalizeTheme(Dark) = %q", got)
 	}
 	if got := NormalizeTheme("LIGHT"); got != ThemeLight {
 		t.Fatalf("NormalizeTheme(LIGHT) = %q", got)
 	}
-	if got := NormalizeTheme("system"); got != "" {
-		t.Fatalf("unknown theme kept: %q", got)
+	if got := NormalizeTheme("system"); got != ThemeSystem {
+		t.Fatalf("NormalizeTheme(system) = %q", got)
+	}
+	if got := NormalizeTheme(""); got != ThemeSystem {
+		t.Fatalf("empty theme = %q, want %q", got, ThemeSystem)
+	}
+	if got := NormalizeTheme("sepia"); got != ThemeSystem {
+		t.Fatalf("unknown theme = %q, want %q", got, ThemeSystem)
 	}
 }
 
@@ -74,7 +80,7 @@ func TestLoadIgnoresUnknownTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefs.Theme != "" {
+	if prefs.Theme != ThemeSystem {
 		t.Fatalf("unknown theme survived load: %q", prefs.Theme)
 	}
 	if prefs.LastLibraryPath != "/tmp/lib" {
