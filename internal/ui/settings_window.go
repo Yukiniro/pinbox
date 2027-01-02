@@ -161,9 +161,9 @@ func settingsGear(sess *Session) {
 			s.Padding(6),
 			s.Radius(8),
 			s.NoShrink(true),
-			s.Background(s.RGBA(0, 0, 0, 0)),
 			s.BorderWidth(0),
 		).
+		Style(gearChrome()...).
 		Children(func() {
 			myui.Icon(settingsGearIcon).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
 		})

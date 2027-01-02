@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	myui "github.com/egoist/mygo/ui"
 
@@ -45,9 +43,7 @@ func canvasAssets(sess *Session) []library.Asset {
 }
 
 func assetMasonry(sess *Session, centerWidth func() float32) {
-	myui.Text(func() string {
-		return fmt.Sprintf("%d 条资产", len(canvasAssets(sess)))
-	}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	canvasCountLabel(sess)
 	myui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.Scroll)).Children(func() {
 		myui.Dynamic(func() {
 			assets := canvasAssets(sess)

@@ -34,11 +34,8 @@ func copyActivePrompt(sess *Session) {
 		return
 	}
 	myui.Current().WriteClipboard(text)
-	if len(library.ParseVariables(sess.CurrentPrompt().Body)) == 0 || !promptVarsFilled(sess) {
-		sess.Notice.Set("已复制提示词全文。")
-		return
-	}
-	sess.Notice.Set("已复制填好的提示词。")
+	raw := len(library.ParseVariables(sess.CurrentPrompt().Body)) == 0 || !promptVarsFilled(sess)
+	showCopyToast(copiedPromptMessage(raw, len(library.ParseVariables(sess.CurrentPrompt().Body)) > 0))
 }
 
 func promptShortcutCopyText(sess *Session) string {
