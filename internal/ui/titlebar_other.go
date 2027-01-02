@@ -15,12 +15,9 @@ func applyTitlebarAppearance(dark bool) {
 }
 
 func applyNativeAppearance(dark bool) {
-	if !nativeAppearance.Load() {
-		return
-	}
 	if dark {
-		mygo.Theme.SetSource(mygo.ThemeDark)
+		applyNativeThemeSource("dark")
 		return
 	}
-	mygo.Theme.SetSource(mygo.ThemeLight)
+	applyNativeThemeSource("light")
 }

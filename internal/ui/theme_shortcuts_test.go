@@ -23,16 +23,15 @@ func TestLiveThemeToggleUpdatesWorkbenchAndKeepsSoftGraySelection(t *testing.T) 
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if !tt.HasText("浅色") || !tt.HasText("暗色") {
-		t.Fatalf("theme toggle missing, texts=%q", tt.Texts())
+	if tt.HasText("浅色外观") || tt.HasText("暗色外观") || tt.HasText("外观切换") {
+		t.Fatalf("sidebar still shows appearance toggle, texts=%q", tt.Texts())
 	}
 	if err := tt.Click("设计资产"); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := tt.Click("暗色外观"); err != nil {
-		t.Fatal(err)
-	}
+	sess.ChooseTheme(config.ThemeDark)
+	tt.Frame()
 	if sess.Theme.Peek() != config.ThemeDark {
 		t.Fatalf("theme after dark click = %q", sess.Theme.Peek())
 	}
@@ -46,9 +45,8 @@ func TestLiveThemeToggleUpdatesWorkbenchAndKeepsSoftGraySelection(t *testing.T) 
 		t.Fatalf("dark toggle did not sync titlebar: dark:%v synced:%v", dark, synced)
 	}
 
-	if err := tt.Click("浅色外观"); err != nil {
-		t.Fatal(err)
-	}
+	sess.ChooseTheme(config.ThemeLight)
+	tt.Frame()
 	if sess.Theme.Peek() != config.ThemeLight {
 		t.Fatalf("theme after light click = %q", sess.Theme.Peek())
 	}
@@ -82,9 +80,8 @@ func TestLiveThemeToggleUpdatesOpenInspector(t *testing.T) {
 		t.Fatal("inspector did not open before theme toggle")
 	}
 
-	if err := tt.Click("暗色外观"); err != nil {
-		t.Fatal(err)
-	}
+	sess.ChooseTheme(config.ThemeDark)
+	tt.Frame()
 	if !InspectorOf(sess).Open.Peek() || sess.SelectedID.Peek() == "" {
 		t.Fatal("dark toggle closed the open inspector")
 	}
@@ -94,9 +91,8 @@ func TestLiveThemeToggleUpdatesOpenInspector(t *testing.T) {
 	assertChromeColor(t, tt, theme.DarkChrome)
 	assertInspectorPanelColor(t, tt, theme.DarkPanel)
 
-	if err := tt.Click("浅色外观"); err != nil {
-		t.Fatal(err)
-	}
+	sess.ChooseTheme(config.ThemeLight)
+	tt.Frame()
 	if !InspectorOf(sess).Open.Peek() || sess.SelectedID.Peek() == "" {
 		t.Fatal("light toggle closed the open inspector")
 	}
@@ -176,11 +172,8 @@ func TestThemeAndShortcutScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	sess.ChooseTheme(config.ThemeLight)
 	light := myui.NewTester(View(sess), 1200, 780)
-	if err := light.Click("浅色外观"); err != nil {
-		light.Close()
-		t.Fatal(err)
-	}
 	if err := light.Click("card:Saifo App 图标"); err != nil {
 		light.Close()
 		t.Fatal(err)

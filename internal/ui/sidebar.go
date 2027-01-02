@@ -103,7 +103,6 @@ func sidebar(sess *Session, windowHeight func() float32) {
 		myui.Show(func() bool { return !sess.HasLibrary.Get() }, func() {
 			myui.Box().Style(s.Grow(1), s.MinHeight(0))
 		})
-		themeToggle(sess)
 		settingsGear(sess)
 	})
 }

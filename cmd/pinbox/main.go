@@ -48,9 +48,7 @@ func main() {
 		if err := win.SetIcon(icon.PNG); err != nil {
 			log.Printf("设置窗口图标失败: %v", err)
 		}
-		if themeName := sess.Theme.Peek(); themeName != "" {
-			ui.ApplySavedTitlebar(themeName)
-		}
+		ui.ApplySavedTitlebar(sess.Theme.Peek())
 		sess.SetPicker(&ui.NativePicker{Parent: win})
 		sess.SetFilePicker(&ui.NativeFilePicker{Parent: win})
 	})

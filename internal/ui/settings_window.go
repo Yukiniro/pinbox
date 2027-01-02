@@ -113,8 +113,8 @@ func SettingsIsOpen() bool {
 	return settingsOpen && settingsWindowAliveLocked()
 }
 
-// SettingsView is the Settings window content: read-only 外观 and 资料库
-// sections that follow the current Orbit theme.
+// SettingsView is the Settings window content: an 外观 mode picker and a
+// 资料库 section that follow the current Orbit theme.
 func SettingsView(sess *Session) func() {
 	return func() {
 		if sess != nil {
@@ -139,7 +139,7 @@ func settingsContent(sess *Session) {
 				s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Chrome }),
 			).Children(func() {
 				myui.Text("设置").Style(s.FontSize(18), s.FontWeight(s.Bold), s.NoShrink(true))
-				settingsSection("外观", func() string { return appearanceModeLabel(sess) })
+				settingsAppearanceSection(sess)
 				settingsSection("资料库", func() string { return libraryModeLabel(sess) })
 			})
 		})
@@ -183,19 +183,30 @@ func settingsGear(sess *Session) {
 		})
 }
 
-func appearanceModeLabel(sess *Session) string {
-	if sess != nil {
-		switch config.NormalizeTheme(sess.Theme.Get()) {
-		case config.ThemeDark:
-			return "暗色"
-		case config.ThemeLight:
-			return "浅色"
-		}
-	}
-	if myui.Current().Theme() != nil && myui.Current().Theme().Dark {
-		return "暗色"
-	}
-	return "浅色"
+func settingsAppearanceSection(sess *Session) {
+	myui.Column().
+		Label("外观").
+		Style(
+			s.Width(s.Fill),
+			s.Padding(14),
+			s.Gap(10),
+			s.Radius(theme.PanelRadius),
+			s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
+			s.BorderWidth(theme.PanelBorder),
+			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
+			s.NoShrink(true),
+		).
+		Children(func() {
+			myui.Text("外观").Style(s.FontSize(11), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
+			myui.Row().
+				Label("外观选项").
+				Style(s.Width(s.Fill), s.Gap(6)).
+				Children(func() {
+					appearanceChoice(sess, "跟随系统", config.ThemeSystem, "跟随系统外观")
+					appearanceChoice(sess, "浅色", config.ThemeLight, "浅色外观")
+					appearanceChoice(sess, "暗色", config.ThemeDark, "暗色外观")
+				})
+		})
 }
 
 func libraryModeLabel(sess *Session) string {

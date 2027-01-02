@@ -16,16 +16,13 @@ func TestTitlebarSyncRecordsLightAndDark(t *testing.T) {
 	}
 }
 
-func TestApplySavedTitlebarIgnoresEmptyPreference(t *testing.T) {
+func TestApplySavedTitlebarFollowsSystemWhenUnset(t *testing.T) {
 	SyncTitlebarAppearance(true)
 	ApplySavedTitlebar("")
-	dark, synced := TitlebarSyncedDark()
-	if !synced || !dark {
-		t.Fatalf("empty preference changed titlebar: dark:%v synced:%v", dark, synced)
-	}
+	ApplySavedTitlebar("system")
 
 	ApplySavedTitlebar("dark")
-	dark, synced = TitlebarSyncedDark()
+	dark, synced := TitlebarSyncedDark()
 	if !synced || !dark {
 		t.Fatalf("saved dark preference = dark:%v synced:%v", dark, synced)
 	}

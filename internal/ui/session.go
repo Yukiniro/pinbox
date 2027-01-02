@@ -95,7 +95,7 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
 		Summary:           myui.NewSignal("全部资产 · 0 条"),
 		HasFilter:         myui.NewSignal(false),
-		Theme:             myui.NewSignal(""),
+		Theme:             myui.NewSignal(config.ThemeSystem),
 		ImportOpen:        myui.NewSignal(false),
 		TextOpen:          myui.NewSignal(false),
 		PromptOpen:        myui.NewSignal(false),
@@ -505,12 +505,9 @@ func (s *Session) writeClipboard(text string) {
 	myui.Current().WriteClipboard(text)
 }
 
-// ChooseTheme switches light or dark immediately and remembers the choice.
+// ChooseTheme switches system, light or dark immediately and remembers the choice.
 func (s *Session) ChooseTheme(name string) {
 	name = config.NormalizeTheme(name)
-	if name == "" {
-		return
-	}
 	s.Theme.Set(name)
 	if s.store == nil {
 		return
