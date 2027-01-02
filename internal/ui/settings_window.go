@@ -122,6 +122,7 @@ func SettingsIsOpen() bool {
 // 资料库 section that can reveal, switch, or create a library.
 func SettingsView(sess *Session) func() {
 	return func() {
+		DisableLaunchMotion()
 		if sess != nil {
 			BindSettings(sess)
 		}

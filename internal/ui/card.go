@@ -38,6 +38,9 @@ func assetCard(sess *Session, a library.Asset) {
 			s.Cursor(s.CursorPointer),
 			s.BorderWidth(cardBorder),
 			s.Overflow(s.Clip),
+			myui.Animate(cardTransition),
+			s.Enter(s.Opacity(0)),
+			s.Exit(s.Opacity(0)),
 		).
 		Style(cardChrome(selected)...).
 		Children(func() {

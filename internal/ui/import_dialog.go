@@ -15,6 +15,7 @@ func importDialogs(sess *Session) {
 		panel.Style(s.Width(520), s.Padding(20), s.Gap(10), s.Background(func() s.Color {
 			return theme.Of(myui.Current().Theme()).Panel
 		}))
+		applyDialogMotion(panel)
 		myui.Text("导入文件").Style(s.FontSize(16), s.FontWeight(s.Bold))
 		myui.Text("标明类型，并可放入空间、加上标签。设计资产按图片收取，只是类型不同。").
 			Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
@@ -55,6 +56,7 @@ func importDialogs(sess *Session) {
 		panel.Style(s.Width(520), s.Padding(20), s.Gap(10), s.Background(func() s.Color {
 			return theme.Of(myui.Current().Theme()).Panel
 		}))
+		applyDialogMotion(panel)
 		myui.Text("新建文本").Style(s.FontSize(16), s.FontWeight(s.Bold))
 		myui.Text("直接写下或粘贴一段文字，不必先存成文件。可以附一句出处。").
 			Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))

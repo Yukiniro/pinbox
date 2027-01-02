@@ -14,6 +14,7 @@ func promptDialogs(sess *Session) {
 		panel.Style(s.Width(480), s.Padding(20), s.Gap(10), s.Background(func() s.Color {
 			return theme.Of(myui.Current().Theme()).Panel
 		}))
+		applyDialogMotion(panel)
 		myui.Text("打开提示词").Style(s.FontSize(16), s.FontWeight(s.Bold))
 		myui.Show(func() bool { return len(sess.PromptItems.Get()) == 0 }, func() {
 			myui.Text("还没有提示词。可以先新建一条。").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
@@ -38,6 +39,7 @@ func promptDialogs(sess *Session) {
 		panel.Style(s.Width(560), s.Padding(20), s.Gap(10), s.Background(func() s.Color {
 			return theme.Of(myui.Current().Theme()).Panel
 		}))
+		applyDialogMotion(panel)
 		myui.Text(func() string {
 			if sess.PromptID.Get() == "" {
 				return "新建提示词"

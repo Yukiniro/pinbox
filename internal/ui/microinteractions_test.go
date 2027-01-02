@@ -28,6 +28,7 @@ func TestCopyHexShowsToastAndKeepsClipboard(t *testing.T) {
 	if err := tt.Click("card:主色样本"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("swatch:#004BE2"); err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +52,7 @@ func TestCopyPromptButtonAndShortcutShowToast(t *testing.T) {
 	if err := tt.Click("card:组件今日最高提示词"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("复制全文"); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +88,7 @@ func TestCopyToastAutoDismissesWithoutBlocking(t *testing.T) {
 	if err := tt.Click("card:主色样本"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("swatch:#004BE2"); err != nil {
 		t.Fatal(err)
 	}
@@ -288,6 +291,7 @@ func saveWorkbenchShot(t *testing.T, root, dir, name string, dark bool, toast st
 		if err := tt.Click("card:主色样本"); err != nil {
 			t.Fatal(err)
 		}
+		settleMotion(tt)
 		if err := tt.Click("swatch:#004BE2"); err != nil {
 			t.Fatal(err)
 		}
@@ -299,6 +303,7 @@ func saveWorkbenchShot(t *testing.T, root, dir, name string, dark bool, toast st
 		if err := tt.Click("card:组件今日最高提示词"); err != nil {
 			t.Fatal(err)
 		}
+		settleMotion(tt)
 		if err := tt.Click("复制全文"); err != nil {
 			t.Fatal(err)
 		}

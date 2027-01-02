@@ -12,25 +12,48 @@ import (
 	"github.com/Yukiniro/pinbox/internal/theme"
 )
 
-func inspector(sess *Session, chrome *InspectorChrome) {
-	width := chrome.Width
-	if width <= 0 {
-		width = DefaultInspectorWidth
-	}
+func inspectorSlot(sess *Session, chrome *InspectorChrome, occ *myui.Animated) {
+	width := chromeWidth(chrome)
 	myui.Column().
-		Label("inspector-slot").
 		Style(
-			s.Width(width),
+			s.Width(func() float32 {
+				if occ == nil {
+					return width
+				}
+				return occ.Get()
+			}),
 			s.Height(s.Fill),
 			s.NoShrink(true),
-			s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
-			s.BorderWidth(theme.PanelBorder),
-			s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
-			s.Radius(theme.PanelRadius),
-			s.Padding(10),
-			s.Gap(8),
 			s.Overflow(s.Clip),
 		).
+		Children(func() {
+			myui.Show(func() bool { return chrome != nil && chrome.Open.Get() }, func() {
+				inspector(sess, chrome)
+			})
+		})
+}
+
+func inspector(sess *Session, chrome *InspectorChrome) {
+	width := chromeWidth(chrome)
+	style := []s.Attr{
+		s.Position(s.Absolute),
+		s.Right(0),
+		s.Top(0),
+		s.Bottom(0),
+		s.Width(width),
+		s.NoShrink(true),
+		s.Background(func() s.Color { return theme.Of(myui.Current().Theme()).Panel }),
+		s.BorderWidth(theme.PanelBorder),
+		s.BorderColor(func() s.Color { return theme.Of(myui.Current().Theme()).PanelEdge }),
+		s.Radius(theme.PanelRadius),
+		s.Padding(10),
+		s.Gap(8),
+		s.Overflow(s.Clip),
+	}
+	style = append(style, inspectorMotion()...)
+	myui.Column().
+		Label("inspector-slot").
+		Style(style...).
 		Children(func() {
 			myui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.NoShrink(true)).Children(func() {
 				myui.Text(func() string {

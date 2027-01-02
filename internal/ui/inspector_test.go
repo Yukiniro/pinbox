@@ -61,6 +61,7 @@ func TestInspectorImagePreviewColorsAndCopyHex(t *testing.T) {
 	if err := tt.Click("card:界面截图"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if _, ok := tt.Find("inspector-preview"); !ok {
 		t.Fatal("missing high-res preview slot")
 	}
@@ -112,6 +113,7 @@ func TestInspectorVideoPlaybackErrorAndRelease(t *testing.T) {
 	if err := tt.Click("card:中文宣传片"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if _, ok := tt.Find("inspector-video"); !ok {
 		t.Fatalf("missing video widget, texts=%q", tt.Texts())
 	}
@@ -147,6 +149,7 @@ func TestInspectorVideoPlaybackErrorAndRelease(t *testing.T) {
 	if err := tt.Click("card:损坏片段"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if sess.inspectorVideoActive() {
 		t.Fatal("switching assets left the previous player open")
 	}
@@ -174,6 +177,7 @@ func TestInspectorTagsNotesPersistAcrossReopen(t *testing.T) {
 	if err := tt.Click("card:界面截图"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	typeInto(t, tt, "新标签", "验收")
 	if err := tt.Click("添加标签"); err != nil {
 		t.Fatal(err)
@@ -189,9 +193,11 @@ func TestInspectorTagsNotesPersistAcrossReopen(t *testing.T) {
 	if err := tt.Click("关闭检视器"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("card:界面截图"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if !tt.HasText("验收") || tt.HasText("去掉 旧标签") || !tt.HasText("右侧改过的备注") {
 		t.Fatalf("reopened inspector lost edits, texts=%q", tt.Texts())
 	}
@@ -234,6 +240,7 @@ func TestInspectorPromptFillAndCopy(t *testing.T) {
 	if err := tt.Click("card:图标背景修改提示词"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	typeInto(t, tt, "检视变量产品名", "晒否")
 	typeInto(t, tt, "检视变量颜色", "暮光")
 	if err := tt.Click("复制填好的结果"); err != nil {
@@ -282,6 +289,7 @@ func TestCloseInspectorPreservesFiltersAndSearch(t *testing.T) {
 	if err := tt.Click("card:界面截图"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("关闭检视器"); err != nil {
 		t.Fatal(err)
 	}
@@ -308,6 +316,7 @@ func TestInspectorLightAndDarkThemes(t *testing.T) {
 	if err := light.Click("card:界面截图"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(light)
 	if !light.HasText("关闭检视器") || !light.HasText("主色") || light.Image() == nil {
 		t.Fatalf("light inspector missing, texts=%q", light.Texts())
 	}
@@ -322,6 +331,7 @@ func TestInspectorLightAndDarkThemes(t *testing.T) {
 	if err := dark.Click("card:图标背景修改提示词"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(dark)
 	if !dark.HasText("填写变量") || !dark.HasText("关闭检视器") || dark.Image() == nil {
 		t.Fatalf("dark inspector missing, texts=%q", dark.Texts())
 	}
@@ -472,6 +482,7 @@ func saveInspectorShot(t *testing.T, root, card, path string, dark bool) {
 	if err := tt.Click(card); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	img := tt.Image()
 	if img == nil {
 		t.Fatal("tester image is nil")

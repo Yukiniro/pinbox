@@ -177,32 +177,59 @@ func DistributeColumns(assets []library.Asset, innerWidth float32, cols int) [][
 
 // Waterfall renders the current asset subset as a 2/3/4 column masonry.
 // centerWidth is the center panel width; the packer never looks at the
-// raw window width. Callers rebuild this when the width band or the
-// asset list changes.
-func Waterfall(sess *Session, assets []library.Asset, centerWidth float32) {
-	inner := InnerCanvasWidth(centerWidth)
-	cols := ColumnCount(centerWidth)
+// raw window width. Cards keep keyed identity so filter changes can
+// fade, and remaining cards glide to their new places.
+func Waterfall(sess *Session, centerWidth func() float32) {
+	myui.DynamicOn(func() int {
+		return ColumnCount(readCenterWidth(centerWidth))
+	}, func(cols int) {
+		myui.Row().
+			Label("waterfall").
+			Style(
+				s.Width(s.Fill),
+				s.MinWidth(0),
+				s.Gap(WaterfallGap),
+				s.Align(s.Start),
+				s.Overflow(s.ClipX),
+			).
+			Children(func() {
+				for i := 0; i < cols; i++ {
+					col := i
+					myui.Column().
+						Label(fmt.Sprintf("waterfall-col-%d", col)).
+						Style(s.Grow(1), s.MinWidth(0), s.Gap(WaterfallGap)).
+						Children(func() {
+							myui.For(func() []library.Asset {
+								return waterfallColumn(sess, centerWidth, cols, col)
+							}, assetKey, func(a library.Asset) {
+								assetCard(sess, a)
+							})
+						})
+				}
+			})
+	})
+}
+
+func readCenterWidth(centerWidth func() float32) float32 {
+	if centerWidth == nil {
+		return 0
+	}
+	return centerWidth()
+}
+
+func waterfallColumn(sess *Session, centerWidth func() float32, cols, col int) []library.Asset {
+	assets := canvasAssets(sess)
+	inner := InnerCanvasWidth(readCenterWidth(centerWidth))
 	columns := DistributeColumns(assets, inner, cols)
-	myui.Row().
-		Label("waterfall").
-		Style(
-			s.Width(s.Fill),
-			s.MinWidth(0),
-			s.Gap(WaterfallGap),
-			s.Align(s.Start),
-			s.Overflow(s.ClipX),
-		).
-		Children(func() {
-			for i := 0; i < cols; i++ {
-				colAssets := columns[i]
-				myui.Column().
-					Label(fmt.Sprintf("waterfall-col-%d", i)).
-					Style(s.Grow(1), s.MinWidth(0), s.Gap(WaterfallGap)).
-					Children(func() {
-						for _, a := range colAssets {
-							assetCard(sess, a)
-						}
-					})
-			}
-		})
+	if col < 0 || col >= len(columns) {
+		return nil
+	}
+	return columns[col]
+}
+
+func assetKey(a library.Asset) string {
+	if a.ID != "" {
+		return a.ID
+	}
+	return a.Title
 }

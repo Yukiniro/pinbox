@@ -39,6 +39,7 @@ func InspectorOf(sess *Session) *InspectorChrome {
 // with the Orbit light and dark palettes.
 func View(sess *Session) func() {
 	return func() {
+		DisableLaunchMotion()
 		BindSettings(sess)
 		bindAppearance(sess)
 		bindShortcuts(sess)
@@ -54,6 +55,7 @@ func workbench(sess *Session) {
 	c := myui.Current()
 	size := c.Size()
 	chrome := InspectorOf(sess)
+	occ := inspectorOccupancy(chrome)
 	myui.Themed(func() *myui.Theme { return myui.Current().Theme() }).
 		Style(s.Width(s.Fill), s.Height(s.Fill)).
 		OnFileDragOver(sess.DropHint.Set).
@@ -79,12 +81,13 @@ func workbench(sess *Session) {
 						noMatch(sess)
 					}, func() {
 						canvas(sess, func() float32 {
-							return CenterPanelWidth(size.Get().Width, chrome.Open.Get(), chrome.Width)
+							open := inspectorSlotVisible(chrome, occ)
+							return CenterPanelWidth(size.Get().Width, open, occ.Get())
 						})
 					})
 				})
-				myui.Show(func() bool { return chrome.Open.Get() }, func() {
-					inspector(sess, chrome)
+				myui.Show(func() bool { return inspectorSlotVisible(chrome, occ) }, func() {
+					inspectorSlot(sess, chrome, occ)
 				})
 			})
 			importDialogs(sess)

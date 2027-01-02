@@ -155,6 +155,7 @@ func TestSidebarClearsStaleTagAfterInspectorRemoval(t *testing.T) {
 	if err := tt.Click("card:分镜说明"); err != nil {
 		t.Fatal(err)
 	}
+	settleMotion(tt)
 	if err := tt.Click("去掉 分镜"); err != nil {
 		t.Fatal(err)
 	}
