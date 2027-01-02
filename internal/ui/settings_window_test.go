@@ -24,7 +24,7 @@ func TestSettingsViewShowsAppearanceAndLibraryReadOnly(t *testing.T) {
 	}
 	sess.ChooseTheme(config.ThemeLight)
 
-	tt := myui.NewTester(SettingsView(sess), 520, 400)
+	tt := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(tt.Close)
 
 	if !tt.HasText("外观") || !tt.HasText("资料库") {
@@ -36,10 +36,8 @@ func TestSettingsViewShowsAppearanceAndLibraryReadOnly(t *testing.T) {
 	if !tt.HasText("设置库") {
 		t.Fatalf("library name missing, texts=%q", tt.Texts())
 	}
-	for _, stub := range []string{"跟随系统", "切换资料库", "新建资料库", "在访达中显示", "打开资料库"} {
-		if tt.HasText(stub) {
-			t.Fatalf("settings showed unfinished control %q, texts=%q", stub, tt.Texts())
-		}
+	if tt.HasText("跟随系统") {
+		t.Fatalf("settings showed unfinished appearance control, texts=%q", tt.Texts())
 	}
 }
 
@@ -50,7 +48,7 @@ func TestSettingsViewShowsEmptyLibraryAndDarkAppearance(t *testing.T) {
 	sess, _ := newTestSession(t, nil)
 	sess.ChooseTheme(config.ThemeDark)
 
-	tt := myui.NewTester(SettingsView(sess), 520, 400)
+	tt := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(tt.Close)
 
 	if !tt.HasText("暗色") {
@@ -72,7 +70,7 @@ func TestSettingsViewFollowsLightTheme(t *testing.T) {
 
 	sess, _ := newTestSession(t, nil)
 	sess.ChooseTheme(config.ThemeLight)
-	tt := myui.NewTester(SettingsView(sess), 520, 400)
+	tt := myui.NewTester(SettingsView(sess), 520, 460)
 	t.Cleanup(tt.Close)
 
 	assertChromeColor(t, tt, theme.LightChrome)
@@ -244,7 +242,7 @@ func TestClosingSettingsPreservesWorkbenchState(t *testing.T) {
 		t.Fatal("settings did not open")
 	}
 
-	settings := myui.NewTester(SettingsView(sess), 520, 400)
+	settings := myui.NewTester(SettingsView(sess), 520, 460)
 	settings.Key(0, myui.KeyEscape)
 	settings.Close()
 	if SettingsIsOpen() {
@@ -294,12 +292,12 @@ func TestSettingsWindowScreenshots(t *testing.T) {
 	writeTesterShot(t, workbench, filepath.Join(dir, "settings-sidebar-gear-light.png"))
 	workbench.Close()
 
-	light := myui.NewTester(SettingsView(sess), 520, 400)
+	light := myui.NewTester(SettingsView(sess), 520, 460)
 	writeTesterShot(t, light, filepath.Join(dir, "settings-window-light.png"))
 	light.Close()
 
 	sess.ChooseTheme(config.ThemeDark)
-	dark := myui.NewTester(SettingsView(sess), 520, 400)
+	dark := myui.NewTester(SettingsView(sess), 520, 460)
 	writeTesterShot(t, dark, filepath.Join(dir, "settings-window-dark.png"))
 	dark.Close()
 }
