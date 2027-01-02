@@ -33,6 +33,7 @@ type Session struct {
 	Facets       *myui.Signal[library.FacetCounts]
 	Summary      *myui.Signal[string]
 	HasFilter    *myui.Signal[bool]
+	Theme        *myui.Signal[string]
 
 	filePicker FilePicker
 
@@ -94,6 +95,7 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
 		Summary:           myui.NewSignal("全部资产 · 0 条"),
 		HasFilter:         myui.NewSignal(false),
+		Theme:             myui.NewSignal(""),
 		ImportOpen:        myui.NewSignal(false),
 		TextOpen:          myui.NewSignal(false),
 		PromptOpen:        myui.NewSignal(false),
@@ -145,6 +147,7 @@ func (s *Session) Library() *library.Library {
 // Restore opens -library or the last saved folder. Failures stay on the
 // onboarding screen with a Chinese notice; they never create a new library.
 func (s *Session) Restore(explicitPath string) {
+	s.restoreTheme()
 	if explicitPath != "" {
 		if err := s.OpenAt(explicitPath); err != nil {
 			s.Error.Set(err.Error())
@@ -511,6 +514,32 @@ func (s *Session) writeClipboard(text string) {
 	// clicks still write through the live MyGo context.
 	defer func() { _ = recover() }()
 	myui.Current().WriteClipboard(text)
+}
+
+// ChooseTheme switches light or dark immediately and remembers the choice.
+func (s *Session) ChooseTheme(name string) {
+	name = config.NormalizeTheme(name)
+	if name == "" {
+		return
+	}
+	s.Theme.Set(name)
+	if s.store == nil {
+		return
+	}
+	if err := s.store.RememberTheme(name); err != nil {
+		s.Notice.Set("外观已切换，但无法保存偏好。")
+	}
+}
+
+func (s *Session) restoreTheme() {
+	if s.store == nil {
+		return
+	}
+	prefs, err := s.store.Load()
+	if err != nil {
+		return
+	}
+	s.Theme.Set(config.NormalizeTheme(prefs.Theme))
 }
 
 // Close releases the current library.

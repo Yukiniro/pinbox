@@ -25,6 +25,8 @@ func main() {
 	sess := ui.NewSession(store, nil)
 	sess.Restore(*libraryPath)
 	defer sess.Close()
+	ui.EnableNativeAppearance()
+	ui.ApplySavedTitlebar(sess.Theme.Peek())
 
 	mygo.App.SetName("Pinbox")
 	mygo.App.WhenReady(func() {
@@ -42,6 +44,9 @@ func main() {
 		})
 		if err := win.SetIcon(icon.PNG); err != nil {
 			log.Printf("设置窗口图标失败: %v", err)
+		}
+		if themeName := sess.Theme.Peek(); themeName != "" {
+			ui.ApplySavedTitlebar(themeName)
 		}
 		sess.SetPicker(&ui.NativePicker{Parent: win})
 		sess.SetFilePicker(&ui.NativeFilePicker{Parent: win})
