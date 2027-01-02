@@ -18,22 +18,22 @@ type Session struct {
 	picker FolderPicker
 	lib    *library.Library
 
-	LibraryName  *myui.Signal[string]
-	LibraryPath  *myui.Signal[string]
-	Notice       *myui.Signal[string]
-	Error        *myui.Signal[string]
-	HasLibrary   *myui.Signal[bool]
-	Assets       *myui.Signal[[]library.Asset]
-	LibraryCount *myui.Signal[int]
-	Query        *myui.Signal[string]
-	Kind         *myui.Signal[string]
-	Space        *myui.Signal[string]
-	Tag          *myui.Signal[string]
-	Color        *myui.Signal[string]
-	Facets       *myui.Signal[library.FacetCounts]
-	Summary      *myui.Signal[string]
-	HasFilter    *myui.Signal[bool]
-	Theme        *myui.Signal[string]
+	LibraryName     *myui.Signal[string]
+	LibraryPath     *myui.Signal[string]
+	Notice          *myui.Signal[string]
+	Error           *myui.Signal[string]
+	HasLibrary      *myui.Signal[bool]
+	Assets          *myui.Signal[[]library.Asset]
+	LibraryCount    *myui.Signal[int]
+	Query           *myui.Signal[string]
+	Kind            *myui.Signal[string]
+	Space           *myui.Signal[string]
+	Tag             *myui.Signal[string]
+	CollectionsOpen *myui.Signal[bool]
+	Facets          *myui.Signal[library.FacetCounts]
+	Summary         *myui.Signal[string]
+	HasFilter       *myui.Signal[bool]
+	Theme           *myui.Signal[string]
 
 	filePicker FilePicker
 
@@ -91,7 +91,7 @@ func NewSession(store *config.Store, picker FolderPicker) *Session {
 		Kind:              myui.NewSignal(""),
 		Space:             myui.NewSignal(""),
 		Tag:               myui.NewSignal(""),
-		Color:             myui.NewSignal(""),
+		CollectionsOpen:   myui.NewSignal(true),
 		Facets:            myui.NewSignalFunc(library.FacetCounts{}, nil),
 		Summary:           myui.NewSignal("全部资产 · 0 条"),
 		HasFilter:         myui.NewSignal(false),
@@ -264,23 +264,12 @@ func (s *Session) SelectTag(name string) {
 	_ = s.refreshView()
 }
 
-// SelectColor toggles one color. Clicking the active color clears it.
-func (s *Session) SelectColor(name string) {
-	if s.Color.Peek() == name {
-		s.Color.Set("")
-	} else {
-		s.Color.Set(name)
-	}
-	_ = s.refreshView()
-}
-
 // ClearFilters returns to the whole library.
 func (s *Session) ClearFilters() {
 	s.Query.Set("")
 	s.Kind.Set("")
 	s.Space.Set("")
 	s.Tag.Set("")
-	s.Color.Set("")
 	_ = s.refreshView()
 }
 
@@ -611,14 +600,12 @@ func (s *Session) resetFilters() {
 	s.Kind.Set("")
 	s.Space.Set("")
 	s.Tag.Set("")
-	s.Color.Set("")
 }
 
 func (s *Session) currentFilter() library.Filter {
 	f := library.Filter{
 		Query: strings.TrimSpace(s.Query.Peek()),
 		Space: s.Space.Peek(),
-		Color: s.Color.Peek(),
 	}
 	if kind := s.Kind.Peek(); kind != "" {
 		f.Kinds = []library.Kind{library.Kind(kind)}
@@ -642,11 +629,18 @@ func (s *Session) refreshView() error {
 		return nil
 	}
 	filter := s.currentFilter()
-	assets, err := lib.FilterAssets(filter)
+	counts, err := lib.FacetCounts(filter)
 	if err != nil {
 		return err
 	}
-	counts, err := lib.FacetCounts(filter)
+	if s.dropMissingCollections(counts) {
+		filter = s.currentFilter()
+		counts, err = lib.FacetCounts(filter)
+		if err != nil {
+			return err
+		}
+	}
+	assets, err := lib.FilterAssets(filter)
 	if err != nil {
 		return err
 	}
@@ -662,8 +656,30 @@ func (s *Session) refreshView() error {
 	return nil
 }
 
+func (s *Session) dropMissingCollections(counts library.FacetCounts) bool {
+	changed := false
+	if space := s.Space.Peek(); space != "" && !facetListed(counts.Spaces, space) {
+		s.Space.Set("")
+		changed = true
+	}
+	if tag := s.Tag.Peek(); tag != "" && !facetListed(counts.Tags, tag) {
+		s.Tag.Set("")
+		changed = true
+	}
+	return changed
+}
+
+func facetListed(items []library.FacetCount, value string) bool {
+	for _, item := range items {
+		if item.Value == value {
+			return true
+		}
+	}
+	return false
+}
+
 func filterActive(f library.Filter) bool {
-	return strings.TrimSpace(f.Query) != "" || len(f.Kinds) > 0 || f.Space != "" || len(f.Tags) > 0 || f.Color != ""
+	return strings.TrimSpace(f.Query) != "" || len(f.Kinds) > 0 || f.Space != "" || len(f.Tags) > 0
 }
 
 func filterSummary(f library.Filter, n int) string {
@@ -678,9 +694,6 @@ func filterSummary(f library.Filter, n int) string {
 	}
 	if len(f.Tags) == 1 {
 		parts = append(parts, f.Tags[0])
-	}
-	if f.Color != "" {
-		parts = append(parts, f.Color)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		parts = append(parts, "“"+q+"”")

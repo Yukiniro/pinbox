@@ -45,12 +45,8 @@ func TestSidebarTypeSpaceTagColorIntersection(t *testing.T) {
 	if sess.Kind.Peek() != string(library.KindVideo) || sess.Space.Peek() != "官网" || sess.Tag.Peek() != "宣传" {
 		t.Fatalf("filter state = kind %q space %q tag %q", sess.Kind.Peek(), sess.Space.Peek(), sess.Tag.Peek())
 	}
-
-	if err := tt.Click("#445566"); err != nil {
-		t.Fatal(err)
-	}
 	if !tt.HasText("中文宣传片") || len(sess.Assets.Get()) != 1 {
-		t.Fatalf("color intersection = %#v texts=%q", sess.Assets.Get(), tt.Texts())
+		t.Fatalf("type+space+tag intersection = %#v texts=%q", sess.Assets.Get(), tt.Texts())
 	}
 }
 
@@ -66,7 +62,7 @@ func TestClearFiltersRestoresAllAssets(t *testing.T) {
 	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("#112233"); err != nil {
+	if err := tt.Click("官网"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.HasText("中文宣传片") {
@@ -291,8 +287,11 @@ func TestFilterSearchLightAndDark(t *testing.T) {
 
 	light := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(light.Close)
-	if !light.HasText("类型") || !light.HasText("颜色") || !light.HasText("搜索资产") {
+	if !light.HasText("类型") || !light.HasText("集合") || !light.HasText("搜索资产") {
 		t.Fatalf("light sidebar incomplete, texts=%q", light.Texts())
+	}
+	if light.HasText("颜色") {
+		t.Fatalf("sidebar still shows color filters, texts=%q", light.Texts())
 	}
 
 	darkSess, _ := newTestSession(t, nil)
