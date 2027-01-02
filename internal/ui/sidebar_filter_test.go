@@ -242,15 +242,15 @@ func TestImportCreateEditRefreshesFacetsAndFilters(t *testing.T) {
 	sess.PromptBody.Set("把 {{产品名}} 的背景改成 {{颜色}}。")
 	sess.PromptTags.Set("图标")
 	sess.SavePrompt()
-	if sess.LibraryCount.Peek() != 3 || !facetHas(sess.Facets.Peek().Kinds, "提示词", 1) {
+	if sess.LibraryCount.Peek() != 3 || !facetHas(sess.Facets.Peek().Kinds, "文本", 2) {
 		t.Fatalf("prompt create did not refresh facets, count=%d facets=%+v", sess.LibraryCount.Peek(), sess.Facets.Peek())
 	}
 
 	sess.PromptTitle.Set("晒否图标提示词")
 	sess.SavePrompt()
-	sess.SelectKind(string(library.KindPrompt))
-	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否图标提示词" {
-		t.Fatalf("edited prompt missing from filter, assets=%#v", sess.Assets.Get())
+	sess.SelectKind(string(library.KindText))
+	if len(sess.Assets.Get()) != 2 {
+		t.Fatalf("text filter missing edited prompt, assets=%#v", sess.Assets.Get())
 	}
 	if !tt.HasText("晒否图标提示词") {
 		t.Fatalf("edited prompt title missing, texts=%q", tt.Texts())
@@ -335,10 +335,10 @@ func seedFilterUILibrary(t *testing.T) string {
 		t.Fatal(err)
 	}
 	assets := []library.Asset{
-		{Kind: library.KindImage, Title: "晒否官网首页", Body: "晒否界面截图", SpaceName: "官网", Tags: []library.Tag{{Name: "截图"}}, DominantColors: []string{"#112233"}},
-		{Kind: library.KindVideo, Title: "中文宣传片", Body: "宣传片分镜说明", SpaceName: "官网", Tags: []library.Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"}},
-		{Kind: library.KindPrompt, Title: "Icon background prompt", Body: "saifo icon background, keep the original wording", Tags: []library.Tag{{Name: "prompt"}}, DominantColors: []string{"#112233"}},
-		{Kind: library.KindDesign, Title: "Saifo App 图标", SpaceName: "品牌", Tags: []library.Tag{{Name: "图标"}}, DominantColors: []string{"#AABBCC"}},
+		{Kind: library.KindImage, Title: "晒否官网首页", Body: "晒否界面截图", Tags: []library.Tag{{Name: "截图"}}, DominantColors: []string{"#112233"}},
+		{Kind: library.KindVideo, Title: "中文宣传片", Body: "宣传片分镜说明", Tags: []library.Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"}},
+		{Kind: library.KindText, Title: "Icon background prompt", Body: "saifo icon background, keep the original wording", Tags: []library.Tag{{Name: "prompt"}}, DominantColors: []string{"#112233"}},
+		{Kind: library.KindImage, Title: "Saifo App 图标", Tags: []library.Tag{{Name: "图标"}}, DominantColors: []string{"#AABBCC"}},
 	}
 	for _, a := range assets {
 		if _, err := lib.InsertAsset(a); err != nil {
@@ -363,7 +363,6 @@ func seedManyTagLibrary(t *testing.T, n int) string {
 		if _, err := lib.InsertAsset(library.Asset{
 			Kind:           library.KindImage,
 			Title:          fmt.Sprintf("资产%02d", i),
-			SpaceName:      "验收",
 			Tags:           []library.Tag{{Name: fmt.Sprintf("标签%02d", i)}},
 			DominantColors: []string{"#112233"},
 		}); err != nil {

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestImportImageVideoTextAndDesign(t *testing.T) {
+func TestImportImageVideoAndText(t *testing.T) {
 	lib := newImportLib(t)
 	src := t.TempDir()
 
@@ -16,7 +16,7 @@ func TestImportImageVideoTextAndDesign(t *testing.T) {
 	txt := writeTemp(t, src, "storyboard.txt", []byte("宣传片分镜\n第二行"))
 	icon := writeTemp(t, src, "icon.png", tinyPNG(t))
 
-	imageAsset, err := lib.ImportFile(img, ImportOptions{SpaceName: "官网", Tags: []Tag{{Name: "截图"}}})
+	imageAsset, err := lib.ImportFile(img, ImportOptions{Tags: []Tag{{Name: "截图"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,17 +28,20 @@ func TestImportImageVideoTextAndDesign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	designAsset, err := lib.ImportFile(icon, ImportOptions{Kind: KindDesign, Tags: []Tag{{Name: "图标"}}})
+	iconAsset, err := lib.ImportFile(icon, ImportOptions{Kind: KindImage, Tags: []Tag{{Name: "图标"}, {Name: "设计"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if imageAsset.Kind != KindImage || videoAsset.Kind != KindVideo || textAsset.Kind != KindText || designAsset.Kind != KindDesign {
-		t.Fatalf("kinds = %s %s %s %s", imageAsset.Kind, videoAsset.Kind, textAsset.Kind, designAsset.Kind)
+	if imageAsset.Kind != KindImage || videoAsset.Kind != KindVideo || textAsset.Kind != KindText || iconAsset.Kind != KindImage {
+		t.Fatalf("kinds = %s %s %s %s", imageAsset.Kind, videoAsset.Kind, textAsset.Kind, iconAsset.Kind)
 	}
-	for _, a := range []Asset{imageAsset, videoAsset, textAsset, designAsset} {
-		if a.RelPath == "" || filepath.IsAbs(a.RelPath) || !strings.HasPrefix(a.RelPath, "files/") {
+	for _, a := range []Asset{imageAsset, videoAsset, textAsset, iconAsset} {
+		if a.RelPath == "" || filepath.IsAbs(a.RelPath) || !strings.HasPrefix(a.RelPath, "files/"+a.ID+"/") {
 			t.Fatalf("rel path = %q", a.RelPath)
+		}
+		if a.ContentHash == "" || a.FileSize == 0 || a.OriginalName == "" || a.MIME == "" {
+			t.Fatalf("fingerprint missing: %+v", a)
 		}
 		abs, err := lib.AbsPath(a.RelPath)
 		if err != nil {
@@ -54,8 +57,8 @@ func TestImportImageVideoTextAndDesign(t *testing.T) {
 	if imageAsset.Width != 2 || imageAsset.Height != 2 {
 		t.Fatalf("image size = %dx%d", imageAsset.Width, imageAsset.Height)
 	}
-	if imageAsset.SpaceName != "官网" || len(imageAsset.Tags) != 1 {
-		t.Fatalf("space/tags = %+v", imageAsset)
+	if len(imageAsset.Tags) != 1 {
+		t.Fatalf("tags = %+v", imageAsset)
 	}
 
 	got, err := lib.Search("宣传片分镜")
@@ -141,17 +144,16 @@ func TestImportFailureIsAtomic(t *testing.T) {
 func TestCreateTextSnippetWithoutFile(t *testing.T) {
 	lib := newImportLib(t)
 	asset, err := lib.CreateText(TextDraft{
-		Title:     "组件说明",
-		Body:      "今日最高气温来自桌面组件。",
-		Source:    "晒否组件备注",
-		SpaceName: "产品",
-		Tags:      ParseTagList("组件，文案"),
+		Title:  "组件说明",
+		Body:   "今日最高气温来自桌面组件。",
+		Source: "晒否组件备注",
+		Tags:   ParseTagList("组件，文案"),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset.Kind != KindText || asset.RelPath != "" || asset.Source != "晒否组件备注" {
-		t.Fatalf("text snippet = %+v", asset)
+	if asset.Kind != KindText || asset.RelPath != "" || asset.Source() != "晒否组件备注" {
+		t.Fatalf("text snippet = %+v source=%q", asset, asset.Source())
 	}
 	if len(asset.Tags) != 2 {
 		t.Fatalf("tags = %#v", asset.Tags)
@@ -165,12 +167,12 @@ func TestCreateTextSnippetWithoutFile(t *testing.T) {
 	}
 }
 
-func TestImportDesignRequiresImage(t *testing.T) {
+func TestImportImageKindRejectsText(t *testing.T) {
 	lib := newImportLib(t)
 	txt := writeTemp(t, t.TempDir(), "note.txt", []byte("hello"))
-	_, err := lib.ImportFile(txt, ImportOptions{Kind: KindDesign})
+	_, err := lib.ImportFile(txt, ImportOptions{Kind: KindImage})
 	if err == nil || !strings.Contains(err.Error(), "不是图片") {
-		t.Fatalf("design mismatch = %v", err)
+		t.Fatalf("image mismatch = %v", err)
 	}
 	n, _ := lib.Count()
 	if n != 0 {

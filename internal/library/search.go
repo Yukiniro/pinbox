@@ -12,9 +12,7 @@ func (l *Library) Search(query string) ([]Asset, error) {
 	return l.FilterAssets(Filter{Query: query})
 }
 
-// FilterAssets returns assets matching every filled field of f.
-// Query uses FTS5 plus a Chinese/LIKE fallback; kinds, space, tags and
-// color then intersect with that result.
+// FilterAssets returns live assets matching every filled field of f.
 func (l *Library) FilterAssets(f Filter) ([]Asset, error) {
 	if l == nil || l.db == nil {
 		return nil, ErrClosed
@@ -47,7 +45,11 @@ func (l *Library) candidates(query string) ([]Asset, error) {
 	var ids []string
 
 	if fts := ftsQuery(query); fts != "" {
-		rows, err := l.db.Query(`SELECT asset_id FROM assets_fts WHERE assets_fts MATCH ?`, fts)
+		rows, err := l.db.Query(`
+SELECT f.asset_id
+FROM assets_fts f
+JOIN assets a ON a.id = f.asset_id
+WHERE assets_fts MATCH ? AND a.deleted_at IS NULL`, fts)
 		if err == nil {
 			ids = appendUnique(ids, seen, rows)
 			_ = rows.Close()
@@ -59,15 +61,16 @@ func (l *Library) candidates(query string) ([]Asset, error) {
 		rows, err := l.db.Query(`
 SELECT DISTINCT a.id
 FROM assets a
-LEFT JOIN spaces s ON s.id = a.space_id
 LEFT JOIN asset_tags at ON at.asset_id = a.id
 LEFT JOIN tags t ON t.id = at.tag_id
-WHERE a.title LIKE ? ESCAPE '\'
-   OR a.body LIKE ? ESCAPE '\'
-   OR a.notes LIKE ? ESCAPE '\'
-   OR IFNULL(s.name, '') LIKE ? ESCAPE '\'
-   OR IFNULL(t.name, '') LIKE ? ESCAPE '\'
-ORDER BY a.created_at ASC, a.id ASC`, like, like, like, like, like)
+WHERE a.deleted_at IS NULL
+  AND (
+	a.title LIKE ? ESCAPE '\'
+	OR a.body LIKE ? ESCAPE '\'
+	OR a.notes LIKE ? ESCAPE '\'
+	OR IFNULL(t.name, '') LIKE ? ESCAPE '\'
+  )
+ORDER BY a.created_at ASC, a.id ASC`, like, like, like, like)
 		if err != nil {
 			return nil, err
 		}
@@ -81,6 +84,9 @@ ORDER BY a.created_at ASC, a.id ASC`, like, like, like, like, like)
 		if err != nil {
 			return nil, err
 		}
+		if a.DeletedAt != nil {
+			continue
+		}
 		out = append(out, a)
 	}
 	return out, nil
@@ -91,7 +97,6 @@ type facetSkip int
 const (
 	facetNone facetSkip = iota
 	facetKind
-	facetSpace
 	facetTag
 	facetColor
 )
@@ -106,11 +111,6 @@ func matchFilter(a Asset, f Filter, skip facetSkip) bool {
 			}
 		}
 		if !ok {
-			return false
-		}
-	}
-	if skip != facetSpace && strings.TrimSpace(f.Space) != "" {
-		if a.SpaceName != f.Space && a.SpaceID != f.Space {
 			return false
 		}
 	}

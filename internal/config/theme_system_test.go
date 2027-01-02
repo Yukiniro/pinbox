@@ -24,7 +24,7 @@ func TestMissingConfigDefaultsThemeToSystem(t *testing.T) {
 func TestLoadKeepsLegacyLightAndDarkThemes(t *testing.T) {
 	for _, themeName := range []string{ThemeLight, ThemeDark} {
 		path := filepath.Join(t.TempDir(), "config.json")
-		body := "{\n  \"lastLibraryPath\": \"/tmp/lib\",\n  \"theme\": \"" + themeName + "\"\n}\n"
+		body := "{\n  \"storagePath\": \"/tmp/lib\",\n  \"theme\": \"" + themeName + "\"\n}\n"
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestSaveAndLoadFollowSystemTheme(t *testing.T) {
 
 func TestOmittedThemeFieldDefaultsToSystem(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte("{\n  \"lastLibraryPath\": \"/tmp/lib\"\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"storagePath\": \"/tmp/lib\"\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	store, err := Open(path)

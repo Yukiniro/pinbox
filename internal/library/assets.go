@@ -8,24 +8,26 @@ import (
 	"time"
 )
 
-// Count returns the number of assets. A new library is always 0.
+const alive = `deleted_at IS NULL`
+
+// Count returns the number of live assets. A new library is always 0.
 func (l *Library) Count() (int, error) {
 	if l == nil || l.db == nil {
 		return 0, ErrClosed
 	}
 	var n int
-	err := l.db.QueryRow(`SELECT COUNT(*) FROM assets`).Scan(&n)
+	err := l.db.QueryRow(`SELECT COUNT(*) FROM assets WHERE ` + alive).Scan(&n)
 	return n, err
 }
 
-// ListAssets returns every asset in stable created order.
+// ListAssets returns every live asset in stable created order.
 func (l *Library) ListAssets() ([]Asset, error) {
-	return l.list(`SELECT id FROM assets ORDER BY created_at ASC, id ASC`)
+	return l.list(`SELECT id FROM assets WHERE ` + alive + ` ORDER BY created_at ASC, id ASC`)
 }
 
-// GetAsset loads one asset by ID.
+// GetAsset loads one live asset by ID.
 func (l *Library) GetAsset(id string) (Asset, error) {
-	assets, err := l.list(`SELECT id FROM assets WHERE id = ?`, id)
+	assets, err := l.list(`SELECT id FROM assets WHERE id = ? AND `+alive, id)
 	if err != nil {
 		return Asset{}, err
 	}
@@ -36,12 +38,11 @@ func (l *Library) GetAsset(id string) (Asset, error) {
 }
 
 // InsertAsset writes a real asset. RelPath must already be relative.
-// This is the persistence hook later import work will call; it does not
-// invent sample rows.
 func (l *Library) InsertAsset(a Asset) (Asset, error) {
 	if l == nil || l.db == nil {
 		return Asset{}, ErrClosed
 	}
+	a.Kind = Kind(strings.TrimSpace(string(a.Kind)))
 	if a.Kind == "" {
 		return Asset{}, fmt.Errorf("资产类型不能为空")
 	}
@@ -63,6 +64,9 @@ func (l *Library) InsertAsset(a Asset) (Asset, error) {
 	if a.DominantColors == nil {
 		a.DominantColors = []string{}
 	}
+	if strings.TrimSpace(a.MetaJSON) == "" {
+		a.MetaJSON = "{}"
+	}
 	colors, err := json.Marshal(a.DominantColors)
 	if err != nil {
 		return Asset{}, err
@@ -74,23 +78,14 @@ func (l *Library) InsertAsset(a Asset) (Asset, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	spaceID := a.SpaceID
-	if a.SpaceName != "" {
-		spaceID, err = upsertSpace(tx, a.SpaceName)
-		if err != nil {
-			return Asset{}, err
-		}
-		a.SpaceID = spaceID
-	}
-
 	_, err = tx.Exec(`
 INSERT INTO assets(
-	id, kind, title, body, notes, rel_path, space_id, mime,
-	width, height, duration_ms, dominant_colors, source, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, string(a.Kind), a.Title, a.Body, a.Notes, a.RelPath, nullIfEmpty(spaceID),
-		a.MIME, a.Width, a.Height, a.DurationMS, string(colors), a.Source,
-		a.CreatedAt.Format(time.RFC3339Nano), a.UpdatedAt.Format(time.RFC3339Nano),
+	id, kind, title, body, notes, meta_json, rel_path, original_name, mime_type,
+	file_size, content_hash, width, height, dominant_colors, created_at, updated_at, deleted_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, string(a.Kind), a.Title, a.Body, a.Notes, a.MetaJSON, a.RelPath, a.OriginalName, a.MIME,
+		a.FileSize, a.ContentHash, a.Width, a.Height, string(colors),
+		a.CreatedAt.Format(time.RFC3339Nano), a.UpdatedAt.Format(time.RFC3339Nano), deletedAtValue(a.DeletedAt),
 	)
 	if err != nil {
 		return Asset{}, err
@@ -113,6 +108,74 @@ INSERT INTO assets(
 		return Asset{}, err
 	}
 	return a, nil
+}
+
+func (l *Library) updateAsset(a Asset) (Asset, error) {
+	rel, err := NormalizeRelPath(a.RelPath)
+	if err != nil {
+		return Asset{}, err
+	}
+	a.RelPath = rel
+	if a.DominantColors == nil {
+		a.DominantColors = []string{}
+	}
+	if strings.TrimSpace(a.MetaJSON) == "" {
+		a.MetaJSON = "{}"
+	}
+	colors, err := json.Marshal(a.DominantColors)
+	if err != nil {
+		return Asset{}, err
+	}
+
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Asset{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.Exec(`
+UPDATE assets SET
+	title = ?, body = ?, notes = ?, meta_json = ?, rel_path = ?, original_name = ?, mime_type = ?,
+	file_size = ?, content_hash = ?, width = ?, height = ?, dominant_colors = ?, updated_at = ?
+WHERE id = ? AND deleted_at IS NULL`,
+		a.Title, a.Body, a.Notes, a.MetaJSON, a.RelPath, a.OriginalName, a.MIME,
+		a.FileSize, a.ContentHash, a.Width, a.Height, string(colors),
+		a.UpdatedAt.Format(time.RFC3339Nano), a.ID,
+	)
+	if err != nil {
+		return Asset{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Asset{}, err
+	}
+	if n == 0 {
+		return Asset{}, fmt.Errorf("找不到资产：%s", a.ID)
+	}
+
+	if _, err := tx.Exec(`DELETE FROM asset_tags WHERE asset_id = ?`, a.ID); err != nil {
+		return Asset{}, err
+	}
+	tags, err := upsertTags(tx, a.Tags)
+	if err != nil {
+		return Asset{}, err
+	}
+	a.Tags = tags
+	for _, tag := range tags {
+		if _, err := tx.Exec(`INSERT INTO asset_tags(asset_id, tag_id) VALUES(?, ?)`, a.ID, tag.ID); err != nil {
+			return Asset{}, err
+		}
+	}
+	if err := pruneOrphanTags(tx); err != nil {
+		return Asset{}, err
+	}
+	if err := indexAsset(tx, a); err != nil {
+		return Asset{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Asset{}, err
+	}
+	return l.GetAsset(a.ID)
 }
 
 func (l *Library) list(query string, args ...any) ([]Asset, error) {
@@ -150,29 +213,31 @@ func (l *Library) loadAsset(id string) (Asset, error) {
 	var (
 		a          Asset
 		kind       string
-		spaceID    sql.NullString
 		colorsJSON string
 		created    string
 		updated    string
+		deleted    sql.NullString
 	)
 	err := l.db.QueryRow(`
-SELECT id, kind, title, body, notes, rel_path, space_id, mime,
-       width, height, duration_ms, dominant_colors, source, created_at, updated_at
+SELECT id, kind, title, body, notes, meta_json, rel_path, original_name, mime_type,
+       file_size, content_hash, width, height, dominant_colors, created_at, updated_at, deleted_at
 FROM assets WHERE id = ?`, id).Scan(
-		&a.ID, &kind, &a.Title, &a.Body, &a.Notes, &a.RelPath, &spaceID, &a.MIME,
-		&a.Width, &a.Height, &a.DurationMS, &colorsJSON, &a.Source, &created, &updated,
+		&a.ID, &kind, &a.Title, &a.Body, &a.Notes, &a.MetaJSON, &a.RelPath, &a.OriginalName, &a.MIME,
+		&a.FileSize, &a.ContentHash, &a.Width, &a.Height, &colorsJSON, &created, &updated, &deleted,
 	)
 	if err != nil {
 		return Asset{}, err
 	}
 	a.Kind = Kind(kind)
-	if spaceID.Valid {
-		a.SpaceID = spaceID.String
-		_ = l.db.QueryRow(`SELECT name FROM spaces WHERE id = ?`, a.SpaceID).Scan(&a.SpaceName)
-	}
 	_ = json.Unmarshal([]byte(colorsJSON), &a.DominantColors)
 	a.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 	a.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	if deleted.Valid && deleted.String != "" {
+		t, err := time.Parse(time.RFC3339Nano, deleted.String)
+		if err == nil {
+			a.DeletedAt = &t
+		}
+	}
 	if a.RelPath != "" {
 		if _, err := NormalizeRelPath(a.RelPath); err != nil {
 			return Asset{}, err
@@ -208,24 +273,10 @@ ORDER BY t.name ASC`, assetID)
 	return tags, rows.Err()
 }
 
-func upsertSpace(tx *sql.Tx, name string) (string, error) {
-	name = strings.TrimSpace(name)
-	var id string
-	err := tx.QueryRow(`SELECT id FROM spaces WHERE name = ?`, name).Scan(&id)
-	if err == nil {
-		return id, nil
-	}
-	if err != sql.ErrNoRows {
-		return "", err
-	}
-	id = shortID()
-	_, err = tx.Exec(`INSERT INTO spaces(id, name) VALUES(?, ?)`, id, name)
-	return id, err
-}
-
 func upsertTags(tx *sql.Tx, tags []Tag) ([]Tag, error) {
 	out := make([]Tag, 0, len(tags))
 	seen := map[string]bool{}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	for _, tag := range tags {
 		name := strings.TrimSpace(tag.Name)
 		if name == "" || seen[name] {
@@ -236,7 +287,7 @@ func upsertTags(tx *sql.Tx, tags []Tag) ([]Tag, error) {
 		err := tx.QueryRow(`SELECT id FROM tags WHERE name = ?`, name).Scan(&id)
 		if err == sql.ErrNoRows {
 			id = shortID()
-			if _, err := tx.Exec(`INSERT INTO tags(id, name) VALUES(?, ?)`, id, name); err != nil {
+			if _, err := tx.Exec(`INSERT INTO tags(id, name, created_at) VALUES(?, ?, ?)`, id, name, now); err != nil {
 				return nil, err
 			}
 		} else if err != nil {
@@ -247,12 +298,17 @@ func upsertTags(tx *sql.Tx, tags []Tag) ([]Tag, error) {
 	return out, nil
 }
 
+func pruneOrphanTags(tx *sql.Tx) error {
+	_, err := tx.Exec(`DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM asset_tags)`)
+	return err
+}
+
 func indexAsset(tx *sql.Tx, a Asset) error {
 	_, _ = tx.Exec(`DELETE FROM assets_fts WHERE asset_id = ?`, a.ID)
 	_, err := tx.Exec(`
-INSERT INTO assets_fts(asset_id, title, body, notes, tags, space)
-VALUES (?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Title, a.Body, a.Notes, joinTagNames(a.Tags), a.SpaceName)
+INSERT INTO assets_fts(asset_id, title, body, notes, tags)
+VALUES (?, ?, ?, ?, ?)`,
+		a.ID, a.Title, a.Body, a.Notes, joinTagNames(a.Tags))
 	return err
 }
 
@@ -264,9 +320,9 @@ func joinTagNames(tags []Tag) string {
 	return strings.Join(names, " ")
 }
 
-func nullIfEmpty(s string) any {
-	if s == "" {
+func deletedAtValue(t *time.Time) any {
+	if t == nil || t.IsZero() {
 		return nil
 	}
-	return s
+	return t.UTC().Format(time.RFC3339Nano)
 }

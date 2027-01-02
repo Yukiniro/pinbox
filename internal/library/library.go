@@ -2,11 +2,12 @@ package library
 
 import (
 	"database/sql"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/Yukiniro/pinbox/internal/version"
 
 	_ "modernc.org/sqlite"
 )
@@ -74,11 +75,40 @@ func Create(dir string) (*Library, error) {
 		return nil, err
 	}
 
-	if err := os.MkdirAll(filepath.Join(abs, filesDir), 0o755); err != nil {
+	if err := ensureLayout(abs); err != nil {
 		return nil, err
 	}
-	lib, err := openDB(abs, true)
+	lib, err := openWritable(abs)
 	if err != nil {
+		return nil, err
+	}
+	migs, err := builtinMigrations()
+	if err != nil {
+		_ = lib.Close()
+		return nil, err
+	}
+	if err := initFreshSchema(lib.db, migs); err != nil {
+		_ = lib.Close()
+		return nil, wrap(ErrCorrupt, abs, "无法初始化资料库结构")
+	}
+	if schemaVersion > 1 {
+		if err := applyPending(lib.db, migs, 1, schemaVersion); err != nil {
+			_ = lib.Close()
+			return nil, wrap(ErrCorrupt, abs, "无法初始化资料库结构")
+		}
+	}
+	storeID, err := metaValue(lib.db, storeIDKey)
+	if err != nil {
+		_ = lib.Close()
+		return nil, err
+	}
+	if err := writeManifest(abs, Manifest{
+		Format:            formatValue,
+		SchemaVersion:     schemaVersion,
+		StoreID:           storeID,
+		CreatedAppVersion: version.String(),
+	}); err != nil {
+		_ = lib.Close()
 		return nil, err
 	}
 	return lib, nil
@@ -87,6 +117,10 @@ func Create(dir string) (*Library, error) {
 // Open validates dir and opens an existing library. It never creates a new
 // library when the folder is missing or invalid.
 func Open(dir string) (*Library, error) {
+	return openLibrary(dir, builtinMigrations, schemaVersion)
+}
+
+func openLibrary(dir string, load func() ([]migration, error), target int) (*Library, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -111,11 +145,39 @@ func Open(dir string) (*Library, error) {
 	if !looksLikeSQLite(dbPath) {
 		return nil, wrap(ErrCorrupt, abs, "library.db 不是有效的 SQLite 数据库")
 	}
-	lib, err := openDB(abs, false)
+
+	dbVersion, err := peekSchemaVersion(dbPath)
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Join(abs, filesDir), 0o755); err != nil {
+	if dbVersion > target {
+		return nil, wrap(ErrUnsupported, abs, "这些数据由更新版本的 Pinbox 创建，请升级 Pinbox 后再打开")
+	}
+
+	lib, err := openWritable(abs)
+	if err != nil {
+		return nil, err
+	}
+	migs, err := load()
+	if err != nil {
+		_ = lib.Close()
+		return nil, err
+	}
+	if err := validateFormat(lib.db, abs); err != nil {
+		_ = lib.Close()
+		return nil, err
+	}
+	if dbVersion < target {
+		if err := upgradeIfNeeded(abs, lib.db, migs, target); err != nil {
+			_ = lib.db.Close()
+			lib.db = nil
+			return nil, err
+		}
+	} else if err := verifyAppliedMigrations(lib.db, migs, dbVersion); err != nil {
+		_ = lib.Close()
+		return nil, err
+	}
+	if err := ensureLayout(abs); err != nil {
 		_ = lib.Close()
 		return nil, err
 	}
@@ -141,9 +203,9 @@ func (l *Library) AbsPath(rel string) (string, error) {
 	return joinRoot(l.root, rel)
 }
 
-func openDB(root string, create bool) (*Library, error) {
+func openWritable(root string) (*Library, error) {
 	dbPath := filepath.Join(root, dbFile)
-	dsn := dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_journal_mode=WAL"
+	dsn := dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(1)&_journal_mode=WAL"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, wrap(ErrCorrupt, root, err.Error())
@@ -153,57 +215,65 @@ func openDB(root string, create bool) (*Library, error) {
 		_ = db.Close()
 		return nil, wrap(ErrCorrupt, root, "无法读取 library.db")
 	}
-	lib := &Library{root: root, db: db}
-	if create {
-		if err := lib.initSchema(); err != nil {
-			_ = lib.Close()
-			return nil, err
-		}
-		return lib, nil
+	if err := applyPragmas(db); err != nil {
+		_ = db.Close()
+		return nil, wrap(ErrCorrupt, root, err.Error())
 	}
-	if err := lib.migrate(); err != nil {
-		_ = lib.Close()
-		return nil, err
-	}
-	return lib, nil
+	return &Library{root: root, db: db}, nil
 }
 
-func (l *Library) initSchema() error {
-	if _, err := l.db.Exec(schemaSQL); err != nil {
-		return wrap(ErrCorrupt, l.root, "无法初始化资料库结构")
-	}
-	if _, err := l.db.Exec(`INSERT INTO meta(key, value) VALUES(?, ?), (?, ?)`,
-		formatKey, formatValue, schemaKey, strconv.Itoa(schemaVersion)); err != nil {
-		return err
+func applyPragmas(db *sql.DB) error {
+	for _, stmt := range []string{
+		`PRAGMA journal_mode = WAL`,
+		`PRAGMA foreign_keys = ON`,
+		`PRAGMA busy_timeout = 5000`,
+		`PRAGMA synchronous = NORMAL`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func (l *Library) migrate() error {
-	var format string
-	err := l.db.QueryRow(`SELECT value FROM meta WHERE key = ?`, formatKey).Scan(&format)
+func peekSchemaVersion(dbPath string) (int, error) {
+	db, err := sql.Open("sqlite", dbPath+"?mode=ro")
 	if err != nil {
-		return wrap(ErrNotLibrary, l.root, "library.db 缺少 Pinbox 资料库标记")
+		return 0, wrap(ErrCorrupt, dbPath, "无法读取 library.db")
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		return 0, wrap(ErrCorrupt, dbPath, "无法读取 library.db")
+	}
+	var format string
+	err = db.QueryRow(`SELECT value FROM meta WHERE key = ?`, formatKey).Scan(&format)
+	if err != nil {
+		return 0, wrap(ErrNotLibrary, dbPath, "library.db 缺少 Pinbox 资料库标记")
 	}
 	if format != formatValue {
-		return wrap(ErrNotLibrary, l.root, "library.db 不是 Pinbox 资料库")
+		return 0, wrap(ErrNotLibrary, dbPath, "library.db 不是 Pinbox 资料库")
 	}
 	var raw string
-	if err := l.db.QueryRow(`SELECT value FROM meta WHERE key = ?`, schemaKey).Scan(&raw); err != nil {
-		return wrap(ErrCorrupt, l.root, "缺少 schema_version")
+	if err := db.QueryRow(`SELECT value FROM meta WHERE key = ?`, schemaKey).Scan(&raw); err != nil {
+		return 0, wrap(ErrCorrupt, dbPath, "缺少 schema_version")
 	}
 	ver, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil {
-		return wrap(ErrCorrupt, l.root, "schema_version 无效")
-	}
-	if ver > schemaVersion {
-		return wrap(ErrUnsupported, l.root, fmt.Sprintf("资料库版本为 %d", ver))
+		return 0, wrap(ErrCorrupt, dbPath, "schema_version 无效")
 	}
 	if ver < 1 {
-		return wrap(ErrCorrupt, l.root, "schema_version 过旧且无法迁移")
+		return 0, wrap(ErrCorrupt, dbPath, "schema_version 过旧且无法迁移")
 	}
-	if _, err := l.db.Exec(schemaSQL); err != nil {
-		return wrap(ErrCorrupt, l.root, "无法校验资料库结构")
+	return ver, nil
+}
+
+func validateFormat(db *sql.DB, root string) error {
+	format, err := metaValue(db, formatKey)
+	if err != nil {
+		return wrap(ErrNotLibrary, root, "library.db 缺少 Pinbox 资料库标记")
+	}
+	if format != formatValue {
+		return wrap(ErrNotLibrary, root, "library.db 不是 Pinbox 资料库")
 	}
 	return nil
 }

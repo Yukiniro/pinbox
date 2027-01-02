@@ -13,17 +13,16 @@ func TestSearchFTSAndChineseLikeFallback(t *testing.T) {
 	t.Cleanup(func() { _ = lib.Close() })
 
 	if _, err := lib.InsertAsset(Asset{
-		Kind:      KindImage,
-		Title:     "晒否官网首页",
-		Body:      "地点为上海市静安区",
-		Notes:     "界面截图",
-		SpaceName: "官网",
-		Tags:      []Tag{{Name: "截图"}},
+		Kind:  KindImage,
+		Title: "晒否官网首页",
+		Body:  "地点为上海市静安区",
+		Notes: "界面截图",
+		Tags:  []Tag{{Name: "截图"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := lib.InsertAsset(Asset{
-		Kind:  KindPrompt,
+		Kind:  KindText,
 		Title: "Icon background prompt",
 		Body:  "saifo icon background, keep the original wording",
 		Tags:  []Tag{{Name: "prompt"}},

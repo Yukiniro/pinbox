@@ -16,11 +16,9 @@ type FacetCount struct {
 // FacetCounts holds live type and tag counts for the current query
 // scope. Each facet ignores its own selection so the remaining choices
 // stay available; the sidebar hides unselected zero-count rows.
-// Spaces stay on disk for existing libraries and are not a sidebar facet.
 // Colors stay on each asset for the inspector and are not a sidebar facet.
 type FacetCounts struct {
 	Kinds  []FacetCount
-	Spaces []FacetCount
 	Tags   []FacetCount
 	Colors []FacetCount
 	Total  int
@@ -33,8 +31,6 @@ var kindFacets = []struct {
 	{KindImage, "图片"},
 	{KindVideo, "视频"},
 	{KindText, "文本"},
-	{KindDesign, "设计资产"},
-	{KindPrompt, "提示词"},
 }
 
 // FacetCounts returns sidebar counts for the current filter. Query still
@@ -66,18 +62,6 @@ func (l *Library) FacetCounts(f Filter) (FacetCounts, error) {
 		out.Kinds = append(out.Kinds, FacetCount{
 			Value: string(item.kind),
 			Label: item.label,
-			Count: countMatch(assets, next, facetNone),
-		})
-	}
-
-	spaces := uniqueSpaces(all)
-	out.Spaces = make([]FacetCount, 0, len(spaces))
-	for _, name := range spaces {
-		next := f
-		next.Space = name
-		out.Spaces = append(out.Spaces, FacetCount{
-			Value: name,
-			Label: name,
 			Count: countMatch(assets, next, facetNone),
 		})
 	}
@@ -118,21 +102,6 @@ func countMatch(assets []Asset, f Filter, skip facetSkip) int {
 		}
 	}
 	return n
-}
-
-func uniqueSpaces(assets []Asset) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, a := range assets {
-		name := strings.TrimSpace(a.SpaceName)
-		if name == "" || seen[name] {
-			continue
-		}
-		seen[name] = true
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func uniqueTags(assets []Asset) []string {

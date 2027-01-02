@@ -133,7 +133,7 @@ func TestEscapeClosesInspector(t *testing.T) {
 	tt := myui.NewTester(View(sess), 1200, 780)
 	t.Cleanup(tt.Close)
 
-	if err := tt.Click("设计资产"); err != nil {
+	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("card:Saifo App 图标"); err != nil {
@@ -158,7 +158,7 @@ func TestEscapeClosesInspector(t *testing.T) {
 	if _, ok := tt.Find("inspector-slot"); ok {
 		t.Fatal("inspector slot still visible after Esc")
 	}
-	if sess.Kind.Peek() != string(library.KindDesign) {
+	if sess.Kind.Peek() != string(library.KindImage) {
 		t.Fatalf("Esc cleared the type filter, kind=%q", sess.Kind.Peek())
 	}
 	if !tt.HasText("Saifo App 图标") {

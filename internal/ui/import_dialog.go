@@ -17,7 +17,7 @@ func importDialogs(sess *Session) {
 		}))
 		applyDialogMotion(panel)
 		myui.Text("导入文件").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		myui.Text("标明类型，并可加上标签。设计资产按图片收取，只是类型不同。").
+		myui.Text("标明类型，并可加上标签。图片、视频和文本按介质收取。").
 			Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 		myui.Text(func() string {
 			files := sess.PendingFiles.Get()
@@ -37,7 +37,6 @@ func importDialogs(sess *Session) {
 			myui.Radio(sess.ImportKind, importKindImage, importKindImage)
 			myui.Radio(sess.ImportKind, importKindVideo, importKindVideo)
 			myui.Radio(sess.ImportKind, importKindText, importKindText)
-			myui.Radio(sess.ImportKind, importKindDesign, importKindDesign)
 		}).Style(s.Gap(8))
 
 		myui.Text("标签").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))

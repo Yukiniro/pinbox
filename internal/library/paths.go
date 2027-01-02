@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-const filesDir = "files"
-
 // NormalizeRelPath stores paths with forward slashes and rejects anything
 // that would not survive copying the library folder to another machine.
 func NormalizeRelPath(rel string) (string, error) {

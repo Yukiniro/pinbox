@@ -81,7 +81,7 @@ func assetCard(sess *Session, a library.Asset) {
 }
 
 func cardExcerpt(a library.Asset) string {
-	if a.Kind != library.KindText && a.Kind != library.KindPrompt {
+	if a.Kind != library.KindText {
 		return ""
 	}
 	body := strings.TrimSpace(a.Body)
@@ -92,7 +92,7 @@ func cardExcerpt(a library.Asset) string {
 }
 
 func assetBitmap(sess *Session, a library.Asset) *myui.Bitmap {
-	if a.Kind != library.KindImage && a.Kind != library.KindDesign && a.Kind != library.KindVideo {
+	if a.Kind != library.KindImage && a.Kind != library.KindVideo {
 		return nil
 	}
 	if sess == nil || a.RelPath == "" {
@@ -129,10 +129,6 @@ func kindLabel(k library.Kind) string {
 		return "视频"
 	case library.KindText:
 		return "文本"
-	case library.KindDesign:
-		return "设计资产"
-	case library.KindPrompt:
-		return "提示词"
 	default:
 		return string(k)
 	}

@@ -93,7 +93,7 @@ func AssetAspect(a library.Asset) float32 {
 	switch a.Kind {
 	case library.KindVideo:
 		return 16.0 / 9.0
-	case library.KindText, library.KindPrompt:
+	case library.KindText:
 		return 4.0 / 3.0
 	default:
 		return 1
@@ -108,7 +108,7 @@ func EstimateCardHeight(a library.Asset, colWidth float32) float32 {
 	}
 	media := colWidth / aspect
 	h := media + cardPad*2 + cardCaptionH + cardBorder*2
-	if strings.TrimSpace(a.Notes) != "" || ((a.Kind == library.KindText || a.Kind == library.KindPrompt) && strings.TrimSpace(a.Body) != "") {
+	if strings.TrimSpace(a.Notes) != "" || (a.Kind == library.KindText && strings.TrimSpace(a.Body) != "") {
 		h += cardNotesH
 	}
 	return h

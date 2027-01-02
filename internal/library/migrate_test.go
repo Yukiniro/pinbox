@@ -19,31 +19,29 @@ func TestPortableCopyKeepsMetadataAndRelativeFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pngBytes := tinyPNG(t)
-	rel, err := lib.StoreFile("saifo-icon.png", bytes.NewReader(pngBytes))
-	if err != nil {
+	pngPath := filepath.Join(t.TempDir(), "saifo-icon.png")
+	if err := os.WriteFile(pngPath, tinyPNG(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if filepath.IsAbs(rel) || strings.Contains(rel, src) {
-		t.Fatalf("stored path %q is not relative", rel)
-	}
-	if !strings.HasPrefix(rel, "files/") {
-		t.Fatalf("stored path %q, want files/ prefix", rel)
-	}
-
-	inserted, err := lib.InsertAsset(Asset{
-		Kind:      KindDesign,
-		Title:     "Saifo App 图标",
-		Notes:     "真实测试资产",
-		RelPath:   rel,
-		SpaceName: "品牌",
-		Tags:      []Tag{{Name: "图标"}, {Name: "Saifo"}},
-		MIME:      "image/png",
-		Width:     2,
-		Height:    2,
+	inserted, err := lib.ImportFile(pngPath, ImportOptions{
+		Kind:  KindImage,
+		Title: "Saifo App 图标",
+		Tags:  []Tag{{Name: "图标"}, {Name: "Saifo"}},
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := lib.UpdateNotes(inserted.ID, "真实测试资产"); err != nil {
+		t.Fatal(err)
+	}
+	if filepath.IsAbs(inserted.RelPath) || strings.Contains(inserted.RelPath, src) {
+		t.Fatalf("stored path %q is not relative", inserted.RelPath)
+	}
+	if !strings.HasPrefix(inserted.RelPath, "files/"+inserted.ID+"/") {
+		t.Fatalf("stored path %q, want files/<id>/ prefix", inserted.RelPath)
+	}
+	if inserted.ContentHash == "" || inserted.FileSize == 0 || inserted.OriginalName != "saifo-icon.png" {
+		t.Fatalf("file fingerprint = %+v", inserted)
 	}
 	if err := lib.Close(); err != nil {
 		t.Fatal(err)
@@ -69,11 +67,11 @@ func TestPortableCopyKeepsMetadataAndRelativeFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != "Saifo App 图标" || got.Notes != "真实测试资产" || got.SpaceName != "品牌" {
+	if got.Title != "Saifo App 图标" || got.Notes != "真实测试资产" {
 		t.Fatalf("copied metadata = %+v", got)
 	}
-	if got.RelPath != rel {
-		t.Fatalf("rel path = %q, want %q", got.RelPath, rel)
+	if got.RelPath != inserted.RelPath {
+		t.Fatalf("rel path = %q, want %q", got.RelPath, inserted.RelPath)
 	}
 	if len(got.Tags) != 2 {
 		t.Fatalf("tags = %#v", got.Tags)
@@ -89,7 +87,7 @@ func TestPortableCopyKeepsMetadataAndRelativeFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open copied file: %v", err)
 	}
-	if !bytes.Equal(data, pngBytes) {
+	if !bytes.Equal(data, tinyPNG(t)) {
 		t.Fatal("copied file bytes changed")
 	}
 }

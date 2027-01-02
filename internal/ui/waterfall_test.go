@@ -60,9 +60,9 @@ func TestShortestColumnKeepsPortraitAndLandscapeApart(t *testing.T) {
 	assets := []library.Asset{
 		{ID: "p1", Title: "竖图甲", Kind: library.KindImage, Width: 600, Height: 1200},
 		{ID: "l1", Title: "横图甲", Kind: library.KindImage, Width: 1600, Height: 900},
-		{ID: "p2", Title: "竖图乙", Kind: library.KindDesign, Width: 800, Height: 1400},
+		{ID: "p2", Title: "竖图乙", Kind: library.KindImage, Width: 800, Height: 1400},
 		{ID: "l2", Title: "横图乙", Kind: library.KindVideo, Width: 1920, Height: 1080},
-		{ID: "t1", Title: "提示词", Kind: library.KindPrompt, Body: "原文提示词"},
+		{ID: "t1", Title: "提示词", Kind: library.KindText, Body: "原文提示词"},
 	}
 	inner := InnerCanvasWidth(CenterPanelWidth(1200, false, 0))
 	placed := LayoutMasonry(assets, inner, 3)
@@ -264,15 +264,15 @@ func seedMasonryLibrary(t *testing.T) string {
 	items := []library.Asset{
 		{Kind: library.KindImage, Title: "竖屏界面", RelPath: "files/portrait.png", Width: 720, Height: 1440, Notes: "竖图"},
 		{Kind: library.KindImage, Title: "横屏官网", RelPath: "files/landscape.png", Width: 1600, Height: 900},
-		{Kind: library.KindDesign, Title: "应用图标", RelPath: "files/icon.png", Width: 1024, Height: 1024},
-		{Kind: library.KindDesign, Title: "桌面组件", RelPath: "files/widget.png", Width: 800, Height: 800},
+		{Kind: library.KindImage, Title: "应用图标", RelPath: "files/icon.png", Width: 1024, Height: 1024},
+		{Kind: library.KindImage, Title: "桌面组件", RelPath: "files/widget.png", Width: 800, Height: 800},
 		{Kind: library.KindVideo, Title: "宣传片", RelPath: "files/promo.mp4", Width: 1920, Height: 1080},
 		{Kind: library.KindText, Title: "分镜稿", Body: "第一镜：图标从深墨背景里升起。", Width: 1200, Height: 800},
-		{Kind: library.KindPrompt, Title: "背景提示词", Body: "把图标背景改成暮光蓝，保留原来的高光。"},
-		{Kind: library.KindPrompt, Title: "今日最高", Body: "组件标题写成今日最高，数字用等宽。"},
+		{Kind: library.KindText, Title: "背景提示词", Body: "把图标背景改成暮光蓝，保留原来的高光。"},
+		{Kind: library.KindText, Title: "今日最高", Body: "组件标题写成今日最高，数字用等宽。"},
 	}
 	for _, item := range items {
-		if item.RelPath != "" && (item.Kind == library.KindImage || item.Kind == library.KindDesign) {
+		if item.RelPath != "" && item.Kind == library.KindImage {
 			writePNG(t, filepath.Join(root, filepath.FromSlash(item.RelPath)), item.Width, item.Height, item.Title)
 		}
 		if _, err := lib.InsertAsset(item); err != nil {

@@ -199,7 +199,7 @@ func TestLegacyLightAndDarkConfigsStayCompatible(t *testing.T) {
 	root := seedLibrary(t, "旧配置库", "Saifo App 图标")
 	for _, themeName := range []string{config.ThemeLight, config.ThemeDark} {
 		path := filepath.Join(t.TempDir(), themeName+"-config.json")
-		if err := os.WriteFile(path, []byte("{\n  \"lastLibraryPath\": \""+root+"\",\n  \"theme\": \""+themeName+"\"\n}\n"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte("{\n  \"storagePath\": \""+root+"\",\n  \"theme\": \""+themeName+"\"\n}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		store, err := config.Open(path)

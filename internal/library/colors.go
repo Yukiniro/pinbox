@@ -199,7 +199,7 @@ func fillAssetColors(path string, asset *Asset) {
 		err    error
 	)
 	switch asset.Kind {
-	case KindImage, KindDesign:
+	case KindImage:
 		colors, err = ExtractImageColors(path)
 	case KindVideo:
 		colors, err = ExtractVideoColors(path)

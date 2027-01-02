@@ -144,7 +144,7 @@ func TestInspectorVideoPlaybackErrorAndRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if asset.Width == 0 || asset.DurationMS == 0 {
+		if asset.Width == 0 || asset.DurationMS() == 0 {
 			t.Fatalf("video metadata missing: %+v", asset)
 		}
 		if !tt.HasText(library.FormatDimensions(asset.Width, asset.Height)) {
@@ -374,10 +374,9 @@ func seedInspectorLibrary(t *testing.T) (string, inspectorSeed) {
 	imgPath := filepath.Join(root, "files", "shot.png")
 	writeInspectorPNG(t, imgPath, 640, 360)
 	imageAsset, err := lib.ImportFile(imgPath, library.ImportOptions{
-		Kind:      library.KindImage,
-		Title:     "界面截图",
-		SpaceName: "官网",
-		Tags:      []library.Tag{{Name: "旧标签"}},
+		Kind:  library.KindImage,
+		Title: "界面截图",
+		Tags:  []library.Tag{{Name: "旧标签"}},
 	})
 	if err != nil {
 		_ = lib.Close()
@@ -391,7 +390,7 @@ func seedInspectorLibrary(t *testing.T) (string, inspectorSeed) {
 	var videoAsset library.Asset
 	playable := false
 	if mp4, err := writeInspectorMP4(t); err == nil {
-		videoAsset, err = lib.ImportFile(mp4, library.ImportOptions{Title: "中文宣传片", SpaceName: "官网"})
+		videoAsset, err = lib.ImportFile(mp4, library.ImportOptions{Title: "中文宣传片"})
 		if err != nil {
 			_ = lib.Close()
 			t.Fatal(err)

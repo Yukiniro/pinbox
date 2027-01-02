@@ -26,7 +26,7 @@ func TestLiveThemeToggleUpdatesWorkbenchAndKeepsSoftGraySelection(t *testing.T) 
 	if tt.HasText("浅色外观") || tt.HasText("暗色外观") || tt.HasText("外观切换") {
 		t.Fatalf("sidebar still shows appearance toggle, texts=%q", tt.Texts())
 	}
-	if err := tt.Click("设计资产"); err != nil {
+	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
 
