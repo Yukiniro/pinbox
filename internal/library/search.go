@@ -1,6 +1,7 @@
 package library
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -8,6 +9,36 @@ import (
 // Search finds assets with FTS5 and falls back to LIKE so short Chinese
 // queries still match. An empty query lists the whole library.
 func (l *Library) Search(query string) ([]Asset, error) {
+	return l.FilterAssets(Filter{Query: query})
+}
+
+// FilterAssets returns assets matching every filled field of f.
+// Query uses FTS5 plus a Chinese/LIKE fallback; kinds, space, tags and
+// color then intersect with that result.
+func (l *Library) FilterAssets(f Filter) ([]Asset, error) {
+	if l == nil || l.db == nil {
+		return nil, ErrClosed
+	}
+	assets, err := l.candidates(f.Query)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Asset, 0, len(assets))
+	for _, a := range assets {
+		if matchFilter(a, f, facetNone) {
+			out = append(out, a)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func (l *Library) candidates(query string) ([]Asset, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return l.ListAssets()
@@ -53,6 +84,72 @@ ORDER BY a.created_at ASC, a.id ASC`, like, like, like, like, like)
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+type facetSkip int
+
+const (
+	facetNone facetSkip = iota
+	facetKind
+	facetSpace
+	facetTag
+	facetColor
+)
+
+func matchFilter(a Asset, f Filter, skip facetSkip) bool {
+	if skip != facetKind && len(f.Kinds) > 0 {
+		ok := false
+		for _, k := range f.Kinds {
+			if a.Kind == k {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	if skip != facetSpace && strings.TrimSpace(f.Space) != "" {
+		if a.SpaceName != f.Space && a.SpaceID != f.Space {
+			return false
+		}
+	}
+	if skip != facetTag {
+		for _, want := range f.Tags {
+			want = strings.TrimSpace(want)
+			if want == "" {
+				continue
+			}
+			if !assetHasTag(a, want) {
+				return false
+			}
+		}
+	}
+	if skip != facetColor && strings.TrimSpace(f.Color) != "" {
+		if !assetHasColor(a, f.Color) {
+			return false
+		}
+	}
+	return true
+}
+
+func assetHasTag(a Asset, name string) bool {
+	for _, tag := range a.Tags {
+		if tag.Name == name || tag.ID == name {
+			return true
+		}
+	}
+	return false
+}
+
+func assetHasColor(a Asset, color string) bool {
+	want := strings.ToLower(strings.TrimSpace(color))
+	for _, c := range a.DominantColors {
+		if strings.ToLower(strings.TrimSpace(c)) == want {
+			return true
+		}
+	}
+	return false
 }
 
 func ftsQuery(q string) string {
