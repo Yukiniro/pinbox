@@ -2,6 +2,7 @@ package library
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -12,43 +13,52 @@ import (
 	"unicode"
 )
 
-// StoreFile copies r into files/ and returns the relative path to persist.
-// The original name is sanitized; collisions get a short suffix.
-func (l *Library) StoreFile(filename string, r io.Reader) (string, error) {
+type storedFile struct {
+	RelPath      string
+	OriginalName string
+	Size         int64
+	Hash         string
+}
+
+// StoreFile copies r into files/<asset-id>/ and returns the relative path.
+func (l *Library) StoreFile(assetID, filename string, r io.Reader) (storedFile, error) {
 	if l == nil || l.db == nil {
-		return "", ErrClosed
+		return storedFile{}, ErrClosed
+	}
+	assetID = strings.TrimSpace(assetID)
+	if assetID == "" {
+		return storedFile{}, fmt.Errorf("缺少资产编号")
 	}
 	base := sanitizeFilename(filename)
 	if base == "" {
 		base = "asset"
 	}
-	rel := path.Join(filesDir, base)
+	rel := path.Join(filesDir, assetID, base)
 	abs, err := joinRoot(l.root, rel)
 	if err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(abs); err == nil {
-		ext := path.Ext(base)
-		stem := strings.TrimSuffix(base, ext)
-		rel = path.Join(filesDir, stem+"-"+shortID()[:8]+ext)
-		abs, err = joinRoot(l.root, rel)
-		if err != nil {
-			return "", err
-		}
+		return storedFile{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return "", err
+		return storedFile{}, err
 	}
 	f, err := os.OpenFile(abs, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
 	if err != nil {
-		return "", err
+		return storedFile{}, err
 	}
 	defer f.Close()
-	if _, err := io.Copy(f, r); err != nil {
+	hasher := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, hasher), r)
+	if err != nil {
 		_ = os.Remove(abs)
-		return "", err
+		_ = os.Remove(filepath.Dir(abs))
+		return storedFile{}, err
 	}
-	return rel, nil
+	return storedFile{
+		RelPath:      rel,
+		OriginalName: base,
+		Size:         n,
+		Hash:         hex.EncodeToString(hasher.Sum(nil)),
+	}, nil
 }
 
 func sanitizeFilename(name string) string {

@@ -80,14 +80,14 @@ func inspector(sess *Session, chrome *InspectorChrome) {
 
 func inspectorBody(sess *Session, a library.Asset) {
 	inspectorPreview(sess, a)
-	if a.Kind == library.KindPrompt {
+	if library.IsPromptAsset(a) {
 		inspectorPrompt(sess, a)
 	}
 	inspectorMeta(a)
 	inspectorPalette(sess, a)
 	inspectorTags(sess, a)
 	inspectorNotes(sess)
-	if a.Kind == library.KindText {
+	if a.Kind == library.KindText && !library.IsPromptAsset(a) {
 		myui.Text("正文").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		myui.Text(a.Body).Style(s.FontSize(13), s.MaxLines(12))
 	}
@@ -113,7 +113,7 @@ func inspectorPreview(sess *Session, a library.Asset) {
 			switch a.Kind {
 			case library.KindVideo:
 				inspectorVideo(sess, a)
-			case library.KindImage, library.KindDesign:
+			case library.KindImage:
 				if bmp := inspectorBitmap(sess, a); bmp != nil {
 					myui.Image(bmp).Fit(myui.Contain).Label("inspector-image").Style(s.Width(s.Fill), s.Height(s.Fill))
 					return
@@ -140,7 +140,7 @@ func inspectorMeta(a library.Asset) {
 	if dim := library.FormatDimensions(a.Width, a.Height); dim != "" {
 		metaLine("尺寸", dim)
 	}
-	if dur := library.FormatDurationMS(a.DurationMS); dur != "" {
+	if dur := library.FormatDurationMS(a.DurationMS()); dur != "" {
 		metaLine("时长", dur)
 	}
 }
@@ -262,7 +262,7 @@ func inspectorSizeLabel(a library.Asset) string {
 	if dim := library.FormatDimensions(a.Width, a.Height); dim != "" {
 		parts = append(parts, dim)
 	}
-	if dur := library.FormatDurationMS(a.DurationMS); dur != "" {
+	if dur := library.FormatDurationMS(a.DurationMS()); dur != "" {
 		parts = append(parts, dur)
 	}
 	return strings.Join(parts, " · ")

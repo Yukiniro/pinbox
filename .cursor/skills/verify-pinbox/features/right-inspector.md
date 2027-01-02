@@ -31,7 +31,7 @@ PINBOX_SCREENSHOT_DIR=/tmp/pinbox-shots go test -count=1 ./internal/ui -run Test
 ## 期望
 
 - 点卡片打开右侧检视器，再点另一张即切换；关闭后中间筛选和搜索保持原样，瀑布流扩回
-- 图片和设计资产显示清晰预览；主色写入 `assets.dominant_colors`，可在检视器查看并点击复制
+- 图片显示清晰预览；主色写入 `assets.dominant_colors`，可在检视器查看并点击复制
 - 视频用 `ui/video` 原生解码播放；切换资产或关闭检视器会释放播放资源
 - 标签和备注写回当前库并同步 FTS；提示词复用 `internal/library/prompt.go` 的变量填写与复制
 - 空库仍不放示例资产

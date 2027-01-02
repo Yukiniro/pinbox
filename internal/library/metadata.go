@@ -50,7 +50,7 @@ func fillAssetMetadata(path string, asset *Asset) {
 		return
 	}
 	switch asset.Kind {
-	case KindImage, KindDesign:
+	case KindImage:
 		if asset.Width > 0 && asset.Height > 0 {
 			return
 		}
@@ -59,7 +59,7 @@ func fillAssetMetadata(path string, asset *Asset) {
 			asset.Width, asset.Height = w, h
 		}
 	case KindVideo:
-		if asset.Width > 0 && asset.Height > 0 && asset.DurationMS > 0 {
+		if asset.Width > 0 && asset.Height > 0 && asset.DurationMS() > 0 {
 			return
 		}
 		w, h, dur, err := ProbeVideo(path)
@@ -72,8 +72,8 @@ func fillAssetMetadata(path string, asset *Asset) {
 		if asset.Height == 0 {
 			asset.Height = h
 		}
-		if asset.DurationMS == 0 {
-			asset.DurationMS = dur
+		if asset.DurationMS() == 0 {
+			asset.SetDurationMS(dur)
 		}
 	}
 }
@@ -92,11 +92,11 @@ func (l *Library) EnsureVisuals(id string) (Asset, error) {
 	if err != nil {
 		return a, err
 	}
-	beforeW, beforeH, beforeD := a.Width, a.Height, a.DurationMS
+	beforeW, beforeH, beforeD := a.Width, a.Height, a.DurationMS()
 	beforeColors := len(a.DominantColors)
 	fillAssetMetadata(abs, &a)
 	fillAssetColors(abs, &a)
-	if a.Width == beforeW && a.Height == beforeH && a.DurationMS == beforeD && len(a.DominantColors) == beforeColors {
+	if a.Width == beforeW && a.Height == beforeH && a.DurationMS() == beforeD && len(a.DominantColors) == beforeColors {
 		return a, nil
 	}
 	a.UpdatedAt = time.Now().UTC()

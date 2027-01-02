@@ -20,8 +20,7 @@ func TestProbeImageAndUpdateNotesTags(t *testing.T) {
 	}
 
 	asset, err := lib.ImportFile(src, ImportOptions{
-		SpaceName: "官网",
-		Tags:      []Tag{{Name: "旧标签"}},
+		Tags: []Tag{{Name: "旧标签"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -109,8 +108,8 @@ func TestProbeVideoMetadataOnImport(t *testing.T) {
 	if asset.Kind != KindVideo {
 		t.Fatalf("kind = %s", asset.Kind)
 	}
-	if asset.Width != 160 || asset.Height != 90 || asset.DurationMS == 0 {
-		t.Fatalf("imported video meta = %dx%d %dms", asset.Width, asset.Height, asset.DurationMS)
+	if asset.Width != 160 || asset.Height != 90 || asset.DurationMS() == 0 {
+		t.Fatalf("imported video meta = %dx%d %dms", asset.Width, asset.Height, asset.DurationMS())
 	}
 }
 

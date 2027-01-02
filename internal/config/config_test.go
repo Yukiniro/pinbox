@@ -3,10 +3,11 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestSaveAndLoadLastLibraryPath(t *testing.T) {
+func TestSaveAndLoadStoragePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Pinbox", "config.json")
 	store, err := Open(path)
 	if err != nil {
@@ -24,8 +25,8 @@ func TestSaveAndLoadLastLibraryPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.LastLibraryPath != lib {
-		t.Fatalf("LastLibraryPath = %q, want %q", loaded.LastLibraryPath, lib)
+	if loaded.StoragePath != lib {
+		t.Fatalf("StoragePath = %q, want %q", loaded.StoragePath, lib)
 	}
 
 	restored := RestoreLastLibrary(loaded)
@@ -69,6 +70,23 @@ func TestDefaultPathHonorsEnv(t *testing.T) {
 	}
 }
 
+func TestDefaultStoragePathUsesUserConfigDir(t *testing.T) {
+	got, err := DefaultStoragePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(got, filepath.Join("Pinbox", "Library")) {
+		t.Fatalf("DefaultStoragePath = %q", got)
+	}
+	resolved, err := ResolveStoragePath(Preferences{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved != got {
+		t.Fatalf("empty storagePath resolved to %q, want %q", resolved, got)
+	}
+}
+
 func TestLoadMissingFileIsEmpty(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "missing.json"))
 	if err != nil {
@@ -78,7 +96,7 @@ func TestLoadMissingFileIsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefs.LastLibraryPath != "" {
+	if prefs.StoragePath != "" {
 		t.Fatalf("prefs = %+v", prefs)
 	}
 }

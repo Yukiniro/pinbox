@@ -18,14 +18,13 @@ func TestFilterIntersectionAndClearScope(t *testing.T) {
 
 	narrow, err := lib.FilterAssets(Filter{
 		Kinds: []Kind{KindVideo},
-		Space: "官网",
 		Tags:  []string{"宣传"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(narrow) != 1 || narrow[0].Kind != KindVideo || narrow[0].SpaceName != "官网" {
-		t.Fatalf("video+space+tag = %#v", titles(narrow))
+	if len(narrow) != 1 || narrow[0].Kind != KindVideo {
+		t.Fatalf("video+tag = %#v", titles(narrow))
 	}
 
 	color, err := lib.FilterAssets(Filter{Color: "#112233"})
@@ -73,7 +72,7 @@ func TestFilterSearchChineseAndEnglish(t *testing.T) {
 		t.Fatalf("English search missed prompt body: %#v", titles(en))
 	}
 
-	combo, err := lib.FilterAssets(Filter{Query: "晒否", Kinds: []Kind{KindImage}, Space: "官网"})
+	combo, err := lib.FilterAssets(Filter{Query: "晒否", Kinds: []Kind{KindImage}, Tags: []string{"截图"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +113,11 @@ func TestFacetCountsFollowOtherFilters(t *testing.T) {
 	if scoped.Total != 1 {
 		t.Fatalf("video scope total = %d", scoped.Total)
 	}
-	if got := facetCount(scoped.Kinds, "图片"); got != 1 {
+	if got := facetCount(scoped.Kinds, "图片"); got != 2 {
 		t.Fatalf("image count in video scope should ignore kind, got %d", got)
 	}
-	if got := facetCount(scoped.Spaces, "官网"); got != 1 {
-		t.Fatalf("官网 count under video = %d", got)
+	if got := facetCount(scoped.Tags, "宣传"); got != 1 {
+		t.Fatalf("宣传 count under video = %d", got)
 	}
 	if got := facetCount(scoped.Tags, "截图"); got != 0 {
 		t.Fatalf("截图 count under video = %d", got)
@@ -136,19 +135,19 @@ func seedFilterLibrary(t *testing.T) *Library {
 	assets := []Asset{
 		{
 			Kind: KindImage, Title: "晒否官网首页", Body: "地点为上海市静安区",
-			SpaceName: "官网", Tags: []Tag{{Name: "截图"}}, DominantColors: []string{"#112233"},
+			Tags: []Tag{{Name: "截图"}}, DominantColors: []string{"#112233"},
 		},
 		{
 			Kind: KindVideo, Title: "中文宣传片", Body: "Saifo promo",
-			SpaceName: "官网", Tags: []Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"},
+			Tags: []Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"},
 		},
 		{
-			Kind: KindPrompt, Title: "Icon background prompt",
+			Kind: KindText, Title: "Icon background prompt",
 			Body: "saifo icon background, keep the original wording",
 			Tags: []Tag{{Name: "prompt"}}, DominantColors: []string{"#112233"},
 		},
 		{
-			Kind: KindDesign, Title: "Saifo App 图标", SpaceName: "品牌",
+			Kind: KindImage, Title: "Saifo App 图标",
 			Tags: []Tag{{Name: "图标"}}, DominantColors: []string{"#AABBCC"},
 		},
 	}

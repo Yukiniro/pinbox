@@ -193,7 +193,7 @@ func seedLibrary(t *testing.T, name, title string) string {
 		t.Fatal(err)
 	}
 	if _, err := lib.InsertAsset(library.Asset{
-		Kind:    library.KindDesign,
+		Kind:    library.KindImage,
 		Title:   title,
 		RelPath: "",
 		Notes:   "测试资产",

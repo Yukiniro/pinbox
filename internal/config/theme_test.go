@@ -27,8 +27,8 @@ func TestSaveAndLoadThemeAlongsideLibraryPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.LastLibraryPath != lib {
-		t.Fatalf("LastLibraryPath = %q, want %q", loaded.LastLibraryPath, lib)
+	if loaded.StoragePath != lib {
+		t.Fatalf("StoragePath = %q, want %q", loaded.StoragePath, lib)
 	}
 	if loaded.Theme != ThemeDark {
 		t.Fatalf("Theme = %q, want %q", loaded.Theme, ThemeDark)
@@ -44,8 +44,8 @@ func TestSaveAndLoadThemeAlongsideLibraryPath(t *testing.T) {
 	if reloaded.Theme != ThemeLight {
 		t.Fatalf("reloaded Theme = %q, want %q", reloaded.Theme, ThemeLight)
 	}
-	if reloaded.LastLibraryPath != lib {
-		t.Fatalf("theme save dropped library path: %q", reloaded.LastLibraryPath)
+	if reloaded.StoragePath != lib {
+		t.Fatalf("theme save dropped library path: %q", reloaded.StoragePath)
 	}
 }
 
@@ -69,7 +69,7 @@ func TestNormalizeThemeKeepsKnownValuesAndDefaultsToSystem(t *testing.T) {
 
 func TestLoadIgnoresUnknownTheme(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte("{\n  \"lastLibraryPath\": \"/tmp/lib\",\n  \"theme\": \"sepia\"\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"storagePath\": \"/tmp/lib\",\n  \"theme\": \"sepia\"\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	store, err := Open(path)
@@ -83,7 +83,7 @@ func TestLoadIgnoresUnknownTheme(t *testing.T) {
 	if prefs.Theme != ThemeSystem {
 		t.Fatalf("unknown theme survived load: %q", prefs.Theme)
 	}
-	if prefs.LastLibraryPath != "/tmp/lib" {
-		t.Fatalf("LastLibraryPath = %q", prefs.LastLibraryPath)
+	if prefs.StoragePath != "/tmp/lib" {
+		t.Fatalf("StoragePath = %q", prefs.StoragePath)
 	}
 }

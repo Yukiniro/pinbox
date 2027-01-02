@@ -13,7 +13,7 @@ var (
 	ErrClosed        = errors.New("资料库已关闭")
 	ErrAbsPath       = errors.New("资料库只能保存相对路径")
 	ErrPathEscape    = errors.New("资料库路径不能指向文件夹之外")
-	ErrUnsupported   = errors.New("资料库版本过新，当前 Pinbox 无法打开")
+	ErrUnsupported   = errors.New("这些数据由更新版本的 Pinbox 创建，请升级 Pinbox 后再打开")
 )
 
 // Error wraps a sentinel with the path that caused it.

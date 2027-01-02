@@ -94,7 +94,7 @@ func TestSidebarHidesUnselectedZeroCountRows(t *testing.T) {
 	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
-	if len(sess.Assets.Get()) != 1 || sess.Assets.Get()[0].Title != "晒否官网首页" {
+	if len(sess.Assets.Get()) != 2 {
 		t.Fatalf("tag+type = %#v", sess.Assets.Get())
 	}
 
@@ -262,30 +262,8 @@ func TestSwitchLibraryClearsNavFilters(t *testing.T) {
 	}
 }
 
-func TestOpenLibraryWithSpacesKeepsTagsOnlySidebar(t *testing.T) {
+func TestOpenLibraryKeepsTagsOnlySidebar(t *testing.T) {
 	root := seedNavLibrary(t)
-	lib, err := library.Open(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assets, err := lib.ListAssets()
-	if err != nil {
-		_ = lib.Close()
-		t.Fatal(err)
-	}
-	spaced := 0
-	for _, a := range assets {
-		if a.SpaceName != "" {
-			spaced++
-		}
-	}
-	if err := lib.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if spaced == 0 {
-		t.Fatal("seed library lost space metadata")
-	}
-
 	sess, _ := newTestSession(t, nil)
 	if err := sess.OpenAt(root); err != nil {
 		t.Fatal(err)
@@ -294,10 +272,10 @@ func TestOpenLibraryWithSpacesKeepsTagsOnlySidebar(t *testing.T) {
 	t.Cleanup(tt.Close)
 
 	if !tt.HasExactText("类型") || !tt.HasExactText("标签") {
-		t.Fatalf("legacy library nav missing, texts=%q", tt.Texts())
+		t.Fatalf("library nav missing, texts=%q", tt.Texts())
 	}
 	if tt.HasExactText("集合") || tt.HasExactText("空间") || tt.HasExactText("颜色") {
-		t.Fatalf("legacy library still shows collection chrome, texts=%q", tt.Texts())
+		t.Fatalf("library still shows collection chrome, texts=%q", tt.Texts())
 	}
 
 	if err := tt.Click("card:晒否官网首页"); err != nil {
@@ -344,11 +322,11 @@ func seedNavLibrary(t *testing.T) string {
 		t.Fatal(err)
 	}
 	assets := []library.Asset{
-		{Kind: library.KindImage, Title: "晒否官网首页", Body: "晒否界面截图", SpaceName: "官网", Tags: []library.Tag{{Name: "截图"}, {Name: "官网"}}, DominantColors: []string{"#112233"}},
-		{Kind: library.KindVideo, Title: "中文宣传片", Body: "宣传片说明", SpaceName: "官网", Tags: []library.Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"}},
-		{Kind: library.KindPrompt, Title: "Icon background prompt", Body: "saifo icon background", Tags: []library.Tag{{Name: "prompt"}}, DominantColors: []string{"#112233"}},
-		{Kind: library.KindDesign, Title: "Saifo App 图标", SpaceName: "品牌", Tags: []library.Tag{{Name: "图标"}, {Name: "官网"}}, DominantColors: []string{"#AABBCC"}},
-		{Kind: library.KindText, Title: "分镜说明", Body: "一段分镜文字", SpaceName: "界面", Tags: []library.Tag{{Name: "分镜"}}},
+		{Kind: library.KindImage, Title: "晒否官网首页", Body: "晒否界面截图", Tags: []library.Tag{{Name: "截图"}, {Name: "官网"}}, DominantColors: []string{"#112233"}},
+		{Kind: library.KindVideo, Title: "中文宣传片", Body: "宣传片说明", Tags: []library.Tag{{Name: "宣传"}}, DominantColors: []string{"#445566"}},
+		{Kind: library.KindText, Title: "Icon background prompt", Body: "saifo icon background", Tags: []library.Tag{{Name: "prompt"}}, DominantColors: []string{"#112233"}},
+		{Kind: library.KindImage, Title: "Saifo App 图标", Tags: []library.Tag{{Name: "图标"}, {Name: "官网"}}, DominantColors: []string{"#AABBCC"}},
+		{Kind: library.KindText, Title: "分镜说明", Body: "一段分镜文字", Tags: []library.Tag{{Name: "分镜"}}},
 	}
 	for _, a := range assets {
 		if _, err := lib.InsertAsset(a); err != nil {

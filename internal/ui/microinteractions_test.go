@@ -155,11 +155,11 @@ func TestHoverPressAndSelectionStaySoftGray(t *testing.T) {
 	assertPressChanges(t, tt, "全部")
 	assertHoverChanges(t, tt, "设置")
 
-	if err := tt.Click("设计资产"); err != nil {
+	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
-	assertSampleNear(t, tt, "设计资产", theme.LightSelect, 18)
+	assertSampleNear(t, tt, "图片", theme.LightSelect, 18)
 
 	if err := tt.Click("card:Saifo App 图标"); err != nil {
 		t.Fatal(err)
@@ -182,11 +182,11 @@ func TestHoverPressAndSelectionStaySoftGrayDark(t *testing.T) {
 	assertHoverChanges(t, tt, "全部")
 	assertHoverChanges(t, tt, "设置")
 
-	if err := tt.Click("设计资产"); err != nil {
+	if err := tt.Click("图片"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
-	assertSampleNear(t, tt, "设计资产", theme.DarkSelect, 18)
+	assertSampleNear(t, tt, "图片", theme.DarkSelect, 18)
 }
 
 func TestFilterCountsUpdateWithoutLosingRows(t *testing.T) {
@@ -205,7 +205,7 @@ func TestFilterCountsUpdateWithoutLosingRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
-	if !tt.HasText("图片 · 1 条") || !tt.HasText("1 条资产") {
+	if !tt.HasText("图片 · 2 条") || !tt.HasText("2 条资产") {
 		t.Fatalf("filter counts did not settle, texts=%q", tt.Texts())
 	}
 	if !tt.HasExactText("全部") || !tt.HasExactText("图片") {
@@ -241,7 +241,7 @@ func seedCopyColorLibrary(t *testing.T, hex string) string {
 		t.Fatal(err)
 	}
 	if _, err := lib.InsertAsset(library.Asset{
-		Kind:           library.KindDesign,
+		Kind:           library.KindImage,
 		Title:          "主色样本",
 		DominantColors: []string{hex},
 	}); err != nil {
@@ -249,7 +249,7 @@ func seedCopyColorLibrary(t *testing.T, hex string) string {
 		t.Fatal(err)
 	}
 	if _, err := lib.InsertAsset(library.Asset{
-		Kind:  library.KindDesign,
+		Kind:  library.KindImage,
 		Title: "另一张卡片",
 	}); err != nil {
 		_ = lib.Close()

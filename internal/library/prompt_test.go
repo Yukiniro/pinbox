@@ -23,7 +23,7 @@ func TestParseVariablesAndKeepVerbatimPrompt(t *testing.T) {
 
 func TestPromptCopyRenderedAndRaw(t *testing.T) {
 	p := AsPrompt(Asset{
-		Kind: KindPrompt,
+		Kind: KindText,
 		Body: "为 {{产品名}} 写一句 {{语气}} 介绍。",
 	})
 	values := map[string]string{"产品名": "晒否", "语气": "冷静"}
@@ -36,7 +36,7 @@ func TestPromptCopyRenderedAndRaw(t *testing.T) {
 		t.Fatalf("raw = %q", raw)
 	}
 
-	plain := AsPrompt(Asset{Kind: KindPrompt, Body: "原文提示词，没有变量。"})
+	plain := AsPrompt(Asset{Kind: KindText, Body: "原文提示词，没有变量。"})
 	if PromptCopyText(plain, nil, false) != plain.Body {
 		t.Fatal("plain prompt should copy full text")
 	}
@@ -45,10 +45,9 @@ func TestPromptCopyRenderedAndRaw(t *testing.T) {
 func TestCreateEditAndReopenPrompt(t *testing.T) {
 	lib := newImportLib(t)
 	created, err := lib.CreatePrompt(PromptDraft{
-		Title:     "图标背景修改提示词",
-		Body:      "把 {{产品名}} 的背景改成 {{颜色}}。",
-		SpaceName: "品牌",
-		Tags:      []Tag{{Name: "prompt"}},
+		Title: "图标背景修改提示词",
+		Body:  "把 {{产品名}} 的背景改成 {{颜色}}。",
+		Tags:  []Tag{{Name: "prompt"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -62,10 +61,9 @@ func TestCreateEditAndReopenPrompt(t *testing.T) {
 	}
 
 	updated, err := lib.UpdatePrompt(created.ID, PromptDraft{
-		Title:     "图标背景修改提示词",
-		Body:      "把 {{产品名}} 的背景改成 {{颜色}}，并保留原来的圆角。",
-		SpaceName: "品牌",
-		Tags:      []Tag{{Name: "prompt"}, {Name: "图标"}},
+		Title: "图标背景修改提示词",
+		Body:  "把 {{产品名}} 的背景改成 {{颜色}}，并保留原来的圆角。",
+		Tags:  []Tag{{Name: "prompt"}, {Name: "图标"}},
 	})
 	if err != nil {
 		t.Fatal(err)

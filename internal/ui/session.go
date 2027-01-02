@@ -318,7 +318,7 @@ func (s *Session) CopyActivePrompt() {
 		return
 	}
 	asset := s.InspectorAsset.Peek()
-	if asset.Kind != library.KindPrompt {
+	if !library.IsPromptAsset(asset) {
 		return
 	}
 	raw := true
@@ -667,21 +667,16 @@ func kindTitle(k library.Kind) string {
 		return "视频"
 	case library.KindText:
 		return "文本"
-	case library.KindDesign:
-		return "设计资产"
-	case library.KindPrompt:
-		return "提示词"
 	default:
 		return string(k)
 	}
 }
 
 const (
-	importKindAuto   = "自动"
-	importKindImage  = "图片"
-	importKindVideo  = "视频"
-	importKindText   = "文本"
-	importKindDesign = "设计资产"
+	importKindAuto  = "自动"
+	importKindImage = "图片"
+	importKindVideo = "视频"
+	importKindText  = "文本"
 )
 
 // SetFilePicker replaces the file picker after the native window exists.
@@ -854,17 +849,10 @@ func (s *Session) SavePrompt() {
 		s.Error.Set("请先打开资料库再保存提示词。")
 		return
 	}
-	spaceName := ""
-	if id := s.PromptID.Peek(); id != "" {
-		if current, getErr := lib.GetAsset(id); getErr == nil {
-			spaceName = current.SpaceName
-		}
-	}
 	draft := library.PromptDraft{
-		Title:     s.PromptTitle.Peek(),
-		Body:      s.PromptBody.Peek(),
-		SpaceName: spaceName,
-		Tags:      library.ParseTagList(s.PromptTags.Peek()),
+		Title: s.PromptTitle.Peek(),
+		Body:  s.PromptBody.Peek(),
+		Tags:  library.ParseTagList(s.PromptTags.Peek()),
 	}
 	var (
 		asset library.Asset
@@ -891,7 +879,7 @@ func (s *Session) SavePrompt() {
 func (s *Session) CurrentPrompt() library.Prompt {
 	return library.AsPrompt(library.Asset{
 		ID:    s.PromptID.Peek(),
-		Kind:  library.KindPrompt,
+		Kind:  library.KindText,
 		Title: s.PromptTitle.Peek(),
 		Body:  s.PromptBody.Peek(),
 	})
@@ -987,8 +975,6 @@ func kindFromImportLabel(label string) library.Kind {
 		return library.KindVideo
 	case importKindText:
 		return library.KindText
-	case importKindDesign:
-		return library.KindDesign
 	default:
 		return ""
 	}

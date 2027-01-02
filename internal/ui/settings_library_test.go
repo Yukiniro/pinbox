@@ -138,7 +138,7 @@ func TestSettingsSwitchLibraryRefreshesWorkbench(t *testing.T) {
 	if err := sess.OpenAt(first); err != nil {
 		t.Fatal(err)
 	}
-	sess.SelectKind(string(library.KindDesign))
+	sess.SelectKind(string(library.KindImage))
 	if !sess.HasFilter.Peek() {
 		t.Fatal("expected a filter before switching")
 	}
@@ -177,8 +177,8 @@ func TestSettingsSwitchLibraryRefreshesWorkbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefs.LastLibraryPath != second {
-		t.Fatalf("LastLibraryPath = %q, want %q", prefs.LastLibraryPath, second)
+	if prefs.StoragePath != second {
+		t.Fatalf("StoragePath = %q, want %q", prefs.StoragePath, second)
 	}
 
 	reopened, err := library.Open(first)
@@ -246,8 +246,8 @@ func TestSettingsCreateLibraryStartsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefs.LastLibraryPath != sess.Library().Root() {
-		t.Fatalf("LastLibraryPath = %q, want %q", prefs.LastLibraryPath, sess.Library().Root())
+	if prefs.StoragePath != sess.Library().Root() {
+		t.Fatalf("StoragePath = %q, want %q", prefs.StoragePath, sess.Library().Root())
 	}
 }
 

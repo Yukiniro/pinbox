@@ -14,22 +14,21 @@ import (
 )
 
 // ImportOptions controls one file import. Kind may be empty to infer from
-// the file; design is never inferred and must be chosen explicitly.
+// the file. Kind is an open media type; built-in values are image, video
+// and text.
 type ImportOptions struct {
-	Kind      Kind
-	Title     string
-	SpaceName string
-	Tags      []Tag
-	Source    string
+	Kind   Kind
+	Title  string
+	Tags   []Tag
+	Source string
 }
 
 // TextDraft is a snippet created without a file.
 type TextDraft struct {
-	Title     string
-	Body      string
-	Source    string
-	SpaceName string
-	Tags      []Tag
+	Title  string
+	Body   string
+	Source string
+	Tags   []Tag
 }
 
 var (
@@ -58,7 +57,7 @@ var (
 	}
 )
 
-// ImportFile copies one file into files/ and writes a single asset row.
+// ImportFile copies one file into files/<asset-id>/ and writes a single asset row.
 // Failure leaves neither a DB record nor an orphaned copy.
 func (l *Library) ImportFile(path string, opt ImportOptions) (Asset, error) {
 	if l == nil || l.db == nil {
@@ -90,28 +89,32 @@ func (l *Library) ImportFile(path string, opt ImportOptions) (Asset, error) {
 	}
 	defer src.Close()
 
-	rel, err := l.StoreFile(filepath.Base(path), src)
+	id := shortID()
+	stored, err := l.StoreFile(id, filepath.Base(path), src)
 	if err != nil {
 		return Asset{}, fmt.Errorf("无法把文件复制进资料库：%s", filepath.Base(path))
 	}
 
 	asset := Asset{
-		Kind:      kind,
-		Title:     importTitle(opt.Title, path),
-		RelPath:   rel,
-		SpaceName: strings.TrimSpace(opt.SpaceName),
-		Tags:      opt.Tags,
-		MIME:      mime,
-		Source:    strings.TrimSpace(opt.Source),
+		ID:           id,
+		Kind:         kind,
+		Title:        importTitle(opt.Title, path),
+		RelPath:      stored.RelPath,
+		OriginalName: stored.OriginalName,
+		MIME:         mime,
+		FileSize:     stored.Size,
+		ContentHash:  stored.Hash,
+		Tags:         opt.Tags,
 	}
+	asset.SetSource(opt.Source)
 	if err := fillImportedAsset(path, &asset); err != nil {
-		l.removeStored(rel)
+		l.removeStored(stored.RelPath)
 		return Asset{}, err
 	}
 
 	inserted, err := l.InsertAsset(asset)
 	if err != nil {
-		l.removeStored(rel)
+		l.removeStored(stored.RelPath)
 		return Asset{}, err
 	}
 	return inserted, nil
@@ -146,15 +149,15 @@ func (l *Library) CreateText(draft TextDraft) (Asset, error) {
 	if title == "" {
 		title = firstLine(body)
 	}
-	return l.InsertAsset(Asset{
-		Kind:      KindText,
-		Title:     title,
-		Body:      body,
-		Source:    strings.TrimSpace(draft.Source),
-		SpaceName: strings.TrimSpace(draft.SpaceName),
-		Tags:      draft.Tags,
-		MIME:      "text/plain",
-	})
+	asset := Asset{
+		Kind:  KindText,
+		Title: title,
+		Body:  body,
+		Tags:  draft.Tags,
+		MIME:  "text/plain",
+	}
+	asset.SetSource(draft.Source)
+	return l.InsertAsset(asset)
 }
 
 // ParseTagList splits comma-separated tags, including Chinese commas.
@@ -184,11 +187,11 @@ func classifyImport(path string, want Kind) (Kind, string, error) {
 		return inferred, mime, nil
 	}
 	switch want {
-	case KindImage, KindDesign:
+	case KindImage:
 		if inferred != KindImage {
-			return "", "", fmt.Errorf("「%s」不是图片，无法按%s导入。这个文件没有收进来。", filepath.Base(path), kindWord(want))
+			return "", "", fmt.Errorf("「%s」不是图片，无法按图片导入。这个文件没有收进来。", filepath.Base(path))
 		}
-		return want, mime, nil
+		return KindImage, mime, nil
 	case KindVideo:
 		if inferred != KindVideo {
 			return "", "", fmt.Errorf("「%s」不是视频，无法按视频导入。这个文件没有收进来。", filepath.Base(path))
@@ -200,6 +203,9 @@ func classifyImport(path string, want Kind) (Kind, string, error) {
 		}
 		return KindText, mime, nil
 	default:
+		if strings.TrimSpace(string(want)) == "" {
+			return inferred, mime, nil
+		}
 		return "", "", fmt.Errorf("不能按该类型导入文件")
 	}
 }
@@ -228,7 +234,7 @@ func fillImportedAsset(path string, asset *Asset) error {
 			return fmt.Errorf("「%s」不是有效的 UTF-8 文本。这个文件没有收进来。", filepath.Base(path))
 		}
 		asset.Body = string(body)
-	case KindImage, KindDesign:
+	case KindImage:
 		f, err := os.Open(path)
 		if err != nil {
 			return nil
@@ -266,21 +272,6 @@ func unsupportedFile(path string) error {
 	return fmt.Errorf("不支持的文件类型：%s。这个文件没有收进来。", filepath.Base(path))
 }
 
-func kindWord(k Kind) string {
-	switch k {
-	case KindDesign:
-		return "设计资产"
-	case KindImage:
-		return "图片"
-	case KindVideo:
-		return "视频"
-	case KindText:
-		return "文本"
-	default:
-		return string(k)
-	}
-}
-
 func firstLine(body string) string {
 	body = strings.TrimSpace(body)
 	if i := strings.IndexAny(body, "\r\n"); i >= 0 {
@@ -305,4 +296,5 @@ func (l *Library) removeStored(rel string) {
 		return
 	}
 	_ = os.Remove(abs)
+	_ = os.Remove(filepath.Dir(abs))
 }

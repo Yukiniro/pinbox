@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	dirName  = "Pinbox"
-	fileName = "config.json"
-	envPath  = "PINBOX_CONFIG"
+	dirName     = "Pinbox"
+	fileName    = "config.json"
+	libraryName = "Library"
+	envPath     = "PINBOX_CONFIG"
 )
 
 const (
@@ -22,9 +23,10 @@ const (
 )
 
 // Preferences are the local app settings persisted outside any library.
+// An empty StoragePath means DefaultStoragePath.
 type Preferences struct {
-	LastLibraryPath string `json:"lastLibraryPath"`
-	Theme           string `json:"theme,omitempty"`
+	StoragePath string `json:"storagePath,omitempty"`
+	Theme       string `json:"theme,omitempty"`
 }
 
 // NormalizeTheme keeps the system, light and dark names Pinbox writes.
@@ -57,6 +59,24 @@ func DefaultPath() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, dirName, fileName), nil
+}
+
+// DefaultStoragePath is os.UserConfigDir()/Pinbox/Library.
+func DefaultStoragePath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, dirName, libraryName), nil
+}
+
+// ResolveStoragePath returns the configured storage folder, or the OS default
+// when StoragePath is empty.
+func ResolveStoragePath(prefs Preferences) (string, error) {
+	if p := strings.TrimSpace(prefs.StoragePath); p != "" {
+		return p, nil
+	}
+	return DefaultStoragePath()
 }
 
 // Open binds a store to path. An empty path uses DefaultPath.
@@ -99,7 +119,7 @@ func (s *Store) Load() (Preferences, error) {
 	if err := json.Unmarshal(data, &prefs); err != nil {
 		return Preferences{}, err
 	}
-	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	prefs.StoragePath = strings.TrimSpace(prefs.StoragePath)
 	prefs.Theme = NormalizeTheme(prefs.Theme)
 	return prefs, nil
 }
@@ -112,7 +132,7 @@ func (s *Store) Save(prefs Preferences) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return err
 	}
-	prefs.LastLibraryPath = strings.TrimSpace(prefs.LastLibraryPath)
+	prefs.StoragePath = strings.TrimSpace(prefs.StoragePath)
 	prefs.Theme = NormalizeTheme(prefs.Theme)
 	data, err := json.MarshalIndent(prefs, "", "  ")
 	if err != nil {
@@ -126,13 +146,13 @@ func (s *Store) Save(prefs Preferences) error {
 	return os.Rename(tmp, s.path)
 }
 
-// RememberLibrary stores the library folder that should reopen next launch.
+// RememberLibrary stores the storage folder that should reopen next launch.
 func (s *Store) RememberLibrary(libraryPath string) error {
 	prefs, err := s.Load()
 	if err != nil {
 		prefs = Preferences{}
 	}
-	prefs.LastLibraryPath = strings.TrimSpace(libraryPath)
+	prefs.StoragePath = strings.TrimSpace(libraryPath)
 	return s.Save(prefs)
 }
 
@@ -155,8 +175,10 @@ type Restore struct {
 
 // RestoreLastLibrary returns the last path when the folder still exists.
 // A moved or deleted folder falls back to the empty onboarding state.
+// An empty StoragePath stays on the onboarding screen until the unified
+// storage UI opens DefaultStoragePath automatically.
 func RestoreLastLibrary(prefs Preferences) Restore {
-	path := strings.TrimSpace(prefs.LastLibraryPath)
+	path := strings.TrimSpace(prefs.StoragePath)
 	if path == "" {
 		return Restore{}
 	}

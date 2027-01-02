@@ -11,7 +11,7 @@
 ## 步骤
 
 1. 运行 `go test -count=1 ./internal/ui -run 'Waterfall|ColumnCount|ShortestColumn|FilteredSubset'`
-2. 用 `ui.NewTester` 打开含竖图、横图、设计资产、文本和提示词的资料库
+2. 用 `ui.NewTester` 打开含竖图、横图、文本和提示词的资料库
 3. 把窗口宽度依次设为 880、1200、1680，确认列数是 2、3、4，且不会出现 1 列或 5 列
 4. 在 1200 宽度打开检视器钩子，确认中间变窄后列数可以降到 2；关闭后回到 3
 5. 把 `sess.Assets` 换成筛选子集，确认剩下的卡片仍按当前列数排列

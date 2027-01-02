@@ -71,16 +71,13 @@ func TestImportImageVideoTextDesignAndRejectUnsupported(t *testing.T) {
 	}
 
 	if !tt.DropFiles(myui.Point{X: 640, Y: 400}, icon) {
-		t.Fatal("design drop was not accepted")
-	}
-	if err := tt.Click("设计资产"); err != nil {
-		t.Fatal(err)
+		t.Fatal("icon drop was not accepted")
 	}
 	if err := tt.Click("导入到资料库"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("app-icon") || !tt.HasText("设计资产") {
-		t.Fatalf("imported design missing, texts=%q", tt.Texts())
+	if !tt.HasText("app-icon") {
+		t.Fatalf("imported image missing, texts=%q", tt.Texts())
 	}
 
 	before, err := sess.Library().Count()
@@ -115,7 +112,7 @@ func TestImportImageVideoTextDesignAndRejectUnsupported(t *testing.T) {
 			t.Fatalf("stored path %q", a.RelPath)
 		}
 	}
-	if kinds[library.KindImage] != 1 || kinds[library.KindVideo] != 1 || kinds[library.KindText] != 1 || kinds[library.KindDesign] != 1 {
+	if kinds[library.KindImage] != 2 || kinds[library.KindVideo] != 1 || kinds[library.KindText] != 1 {
 		t.Fatalf("kinds = %#v", kinds)
 	}
 
@@ -164,8 +161,8 @@ func TestCreateTextSnippetWithoutFile(t *testing.T) {
 	if len(assets) != 1 || assets[0].Kind != library.KindText || assets[0].RelPath != "" {
 		t.Fatalf("snippet = %#v", assets)
 	}
-	if assets[0].Source != "晒否组件备注" {
-		t.Fatalf("source = %q", assets[0].Source)
+	if assets[0].Source() != "晒否组件备注" {
+		t.Fatalf("source = %q", assets[0].Source())
 	}
 }
 
@@ -230,17 +227,16 @@ func TestPromptVariablesFillCopyAndReopen(t *testing.T) {
 	}
 }
 
-func TestEditPromptKeepsExistingSpaceName(t *testing.T) {
-	root := createEmptyLibrary(t, "旧空间提示词库")
+func TestEditPromptKeepsExistingTags(t *testing.T) {
+	root := createEmptyLibrary(t, "提示词标签库")
 	lib, err := library.Open(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	created, err := lib.CreatePrompt(library.PromptDraft{
-		Title:     "旧空间提示词",
-		Body:      "保留原来的空间字段。",
-		SpaceName: "品牌",
-		Tags:      []library.Tag{{Name: "prompt"}},
+		Title: "旧提示词",
+		Body:  "保留原来的标签。",
+		Tags:  []library.Tag{{Name: "prompt"}},
 	})
 	if err != nil {
 		_ = lib.Close()
@@ -260,13 +256,13 @@ func TestEditPromptKeepsExistingSpaceName(t *testing.T) {
 	if err := tt.Click("打开提示词"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("旧空间提示词"); err != nil {
+	if err := tt.Click("旧提示词"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.HasExactText("空间") || tt.HasText("可选空间") {
 		t.Fatalf("prompt editor still shows space field, texts=%q", tt.Texts())
 	}
-	typeInto(t, tt, "提示词标题", "旧空间提示词改名")
+	typeInto(t, tt, "提示词标题", "旧提示词改名")
 	if err := tt.Click("保存提示词"); err != nil {
 		t.Fatal(err)
 	}
@@ -274,8 +270,8 @@ func TestEditPromptKeepsExistingSpaceName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != "旧空间提示词改名" || got.SpaceName != "品牌" {
-		t.Fatalf("edited prompt = title %q space %q", got.Title, got.SpaceName)
+	if got.Title != "旧提示词改名" || len(got.Tags) != 1 || got.Tags[0].Name != "prompt" {
+		t.Fatalf("edited prompt = title %q tags %#v", got.Title, got.Tags)
 	}
 }
 

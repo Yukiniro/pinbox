@@ -94,7 +94,7 @@ func TestEnsureVisualsBackfillsMissingColors(t *testing.T) {
 	rel := "files/later.png"
 	writeSolidPNG(t, filepath.Join(lib.Root(), filepath.FromSlash(rel)), 20, 20, color.RGBA{R: 0xAA, G: 0xBB, B: 0xCC, A: 255})
 	inserted, err := lib.InsertAsset(Asset{
-		Kind:    KindDesign,
+		Kind:    KindImage,
 		Title:   "后补颜色",
 		RelPath: rel,
 		Width:   20,
